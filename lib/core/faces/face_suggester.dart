@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import '../database/db_helper.dart';
 import '../services/media_service.dart';
@@ -85,7 +87,8 @@ class FaceSuggester {
   }
   final bool Function() isCancelled;
 
-  static const _workers = 3;
+  static int get _workers =>
+      math.min(6, math.max(3, Platform.numberOfProcessors ~/ 2));
 
   /// Para aprender a una persona bastan unas decenas de fotos de su carpeta.
   static const maxLearnPerFolder = 60;
@@ -93,6 +96,10 @@ class FaceSuggester {
   /// El estilo es una señal más débil que un rostro: se aprende de más fotos
   /// por carpeta, y cada vez que se suben fotos nuevas el estilo se afina.
   static const maxStylePerFolder = 150;
+
+  /// El segundo intento es más caro. Con colecciones grandes se reparte
+  /// uniformemente sobre las fotos difíciles para no bloquear horas enteras.
+  static const maxDeepRetries = 1500;
 
   /// De cada carpeta toma, como mucho, [maxLearnPerFolder] fotos en total
   /// (contando las ya analizadas), repartidas a lo largo de la carpeta para
@@ -175,7 +182,7 @@ class FaceSuggester {
       await Future.wait(List.generate(_workers, (_) => worker()));
     }
 
-    await scanAll(pending, 'Analizando rostros', false);
+    await scanAll(pending, 'Analizando rostros y rasgos visuales', false);
     if (isCancelled()) return null;
 
     // 1b) Segundo intento para fotos sin rostro: más resolución y tolerancia
@@ -190,7 +197,14 @@ class FaceSuggester {
           !deepDone.contains(path);
     }).toList();
     if (retry.isNotEmpty) {
-      await scanAll(retry, 'Segundo intento con rostros difíciles', true);
+      final retrySample = retry.length <= maxDeepRetries
+          ? retry
+          : [
+              for (var i = 0; i < maxDeepRetries; i++)
+                retry[(i * retry.length / maxDeepRetries).floor()]
+            ];
+      await scanAll(
+          retrySample, 'Segundo intento rápido con rostros difíciles', true);
       if (isCancelled()) return null;
     }
     onProgress('Buscando coincidencias', 1, 1);
@@ -209,6 +223,10 @@ class FaceSuggester {
       if (profile != null) profiles.add(profile);
     }
     final thresholds = {for (final p in profiles) p.folderId: p.threshold};
+    final facesByFolder = <int, List<StoredFace>>{};
+    for (final entry in byFolder.entries) {
+      facesByFolder[entry.key] = await store.facesFor(entry.value);
+    }
 
     // 3) Primera pasada: coincidencias claras.
     final counts = await store.faceCounts(homePaths);
@@ -237,7 +255,10 @@ class FaceSuggester {
       for (final face in faces) {
         final hit = matchFace(face.embedding, profiles);
         if (hit == null) continue;
-        if (hit.score > (best[hit.folderId] ?? -1)) best[hit.folderId] = hit.score;
+        final visual = visualAttributeScore(
+            facesByFolder[hit.folderId] ?? const [], face.attributes);
+        final score = hit.score + visual * 0.06;
+        if (score > (best[hit.folderId] ?? -1)) best[hit.folderId] = score;
         if (hit.score >= (thresholds[hit.folderId] ?? 1) + 0.08) {
           confident.putIfAbsent(hit.folderId, () => []).add(face.embedding);
         }
@@ -266,7 +287,10 @@ class FaceSuggester {
         final hit = strict ?? matchFaceRelaxed(face.embedding, profiles2);
         if (hit == null) continue;
         if (strict != null) sure.add(hit.folderId);
-        if (hit.score > (best[hit.folderId] ?? -1)) best[hit.folderId] = hit.score;
+        final visual = visualAttributeScore(
+            facesByFolder[hit.folderId] ?? const [], face.attributes);
+        final score = hit.score + visual * 0.06;
+        if (score > (best[hit.folderId] ?? -1)) best[hit.folderId] = score;
       }
       if (best.isEmpty) {
         unmatched.add(photo);

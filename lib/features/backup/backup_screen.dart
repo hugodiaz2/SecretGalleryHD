@@ -37,8 +37,16 @@ class _BackupScreenState extends State<BackupScreen> {
       );
       if (!mounted) return;
       setState(() => _busy = false);
-      await LifecycleGuard.run(() => Share.shareXFiles([XFile(file.path)],
-          text: 'Respaldo de Secret Gallery HD'));
+      try {
+        await LifecycleGuard.run(() => Share.shareXFiles([XFile(file.path)],
+            text: 'Respaldo de Secret Gallery HD'));
+      } finally {
+        try {
+          if (await file.parent.exists()) {
+            await file.parent.delete(recursive: true);
+          }
+        } catch (_) {}
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -117,13 +125,20 @@ class _BackupScreenState extends State<BackupScreen> {
             style: GoogleFonts.poppins(color: context.colors.textPrimary)),
         content: Text(
           'Tu bóveda fue restaurada. La app necesita reiniciarse para '
-          'aplicar los cambios.',
+          'aplicar los cambios.'
+          '${Platform.isIOS ? ' Cierra y vuelve a abrir Secret Gallery HD.' : ''}',
           style: GoogleFonts.poppins(color: context.colors.textSecondary),
         ),
         actions: [
           TextButton(
-            onPressed: () => exit(0),
-            child: Text('Reiniciar ahora',
+            onPressed: () {
+              if (Platform.isAndroid) {
+                exit(0);
+              } else {
+                Navigator.of(ctx).popUntil((route) => route.isFirst);
+              }
+            },
+            child: Text(Platform.isAndroid ? 'Reiniciar ahora' : 'Cerrar',
                 style: GoogleFonts.poppins(
                     color: Theme.of(context).colorScheme.primary)),
           ),

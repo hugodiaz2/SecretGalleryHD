@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'face_matcher.dart';
 import 'style_matcher.dart';
+import 'face_attributes.dart';
 
 /// Huellas de rostros en una base propia (`sg_faces.db`), separada de la
 /// bóveda: no modifica el esquema ni los datos de secret_gallery_v3.db y se
@@ -12,19 +14,23 @@ class FaceStore {
   static final FaceStore instance = FaceStore._();
 
   static const fileName = 'sg_faces.db';
-  static const modelId = 'facenet128-v1';
+  static const modelId = 'facenet128-v1-attrs';
   static Database? _db;
 
   Future<Database> get _database async {
     _db ??= await openDatabase(
       join(await getDatabasesPath(), fileName),
-      version: 3,
+      version: 4,
       onUpgrade: (db, from, _) async {
         if (from < 2) {
           await db.execute(
               'CREATE TABLE IF NOT EXISTS deep_scanned (path TEXT PRIMARY KEY)');
         }
         if (from < 3) await _createStyles(db);
+        if (from < 4) {
+          await db.execute(
+              "ALTER TABLE faces ADD COLUMN attributes TEXT NOT NULL DEFAULT '{}'");
+        }
       },
       onCreate: (db, _) async {
         await _createStyles(db);
@@ -43,6 +49,7 @@ class FaceStore {
             idx INTEGER NOT NULL,
             area REAL NOT NULL,
             embedding BLOB NOT NULL,
+            attributes TEXT NOT NULL DEFAULT '{}',
             PRIMARY KEY (path, idx)
           )''');
       },
@@ -113,7 +120,12 @@ class FaceStore {
   }
 
   Future<void> saveScan(
-      String path, List<({double area, Float32List vector})> faces,
+      String path,
+      List<({
+        double area,
+        Float32List vector,
+        FaceVisualAttributes attributes,
+      })> faces,
       {bool deep = false}) async {
     final db = await _database;
     await db.transaction((txn) async {
@@ -138,6 +150,7 @@ class FaceStore {
           'area': faces[i].area,
           'embedding': faces[i].vector.buffer.asUint8List(
               faces[i].vector.offsetInBytes, faces[i].vector.lengthInBytes),
+          'attributes': jsonEncode(faces[i].attributes.toJson()),
         });
       }
     });
@@ -153,16 +166,21 @@ class FaceStore {
       final marks = List.filled(chunk.length, '?').join(',');
       final rows = await db.rawQuery('''
         SELECT f.path AS path, f.area AS area, f.embedding AS embedding,
+               f.attributes AS attributes,
                s.face_count AS face_count
         FROM faces f JOIN scanned s ON s.path = f.path
         WHERE s.model = ? AND f.path IN ($marks)''', [modelId, ...chunk]);
       for (final r in rows) {
         final blob = Uint8List.fromList(r['embedding'] as List<int>);
+        final attributes = FaceVisualAttributes.fromJson(
+            (jsonDecode(r['attributes'] as String) as Map)
+                .cast<String, dynamic>());
         out.add(StoredFace(
           r['path'] as String,
           r['face_count'] as int,
           (r['area'] as num).toDouble(),
           blob.buffer.asFloat32List(),
+          attributes: attributes,
         ));
       }
     }

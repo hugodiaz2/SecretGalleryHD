@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:secret_gallery/core/faces/face_matcher.dart';
+import 'package:secret_gallery/core/faces/face_attributes.dart';
 
 Float32List _identity(int seed) {
   final r = math.Random(seed);
@@ -117,5 +118,31 @@ void main() {
       expect(stronger.members.length, greaterThan(base.members.length));
       expect(augmentProfile(base, const []), same(base));
     });
+  });
+
+  test('los atributos visuales refinan pero no sustituyen el rostro', () {
+    final matching = FaceVisualAttributes(
+      hairColor: 'castaño',
+      hairConfidence: 0.8,
+      faceShape: 'ovalado',
+      selfieScore: 0.7,
+      clothingVector: normalizedVector([1, 0, 0]),
+      backgroundVector: normalizedVector([0, 1, 0]),
+    );
+    final members = [
+      StoredFace('a', 1, 0.3, hugo, attributes: matching),
+      StoredFace('b', 1, 0.3, hugo, attributes: matching),
+    ];
+    final same = visualAttributeScore(members, matching);
+    final different = visualAttributeScore(members,
+        FaceVisualAttributes(
+          hairColor: 'rubio',
+          hairConfidence: 0.8,
+          faceShape: 'largo',
+          selfieScore: 0.2,
+          clothingVector: normalizedVector([0, 1, 0]),
+          backgroundVector: normalizedVector([1, 0, 0]),
+        ));
+    expect(same, greaterThan(different));
   });
 }

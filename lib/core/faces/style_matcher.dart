@@ -10,7 +10,7 @@ import 'face_matcher.dart';
 /// así que analizar una foto cuesta muy poco. Todo ocurre en el teléfono.
 
 /// Cambia cuando cambia la forma de calcular el descriptor: invalida lo guardado.
-const String styleVersion = 'style-v1';
+const String styleVersion = 'style-v2';
 
 /// Ancho/alto de la miniatura sobre la que se calcula el descriptor.
 const int styleThumbSide = 64;
@@ -53,6 +53,23 @@ List<double> _l1(List<double> v) {
   final total = v.fold<double>(0, (a, b) => a + b);
   if (total == 0) return v;
   return [for (final x in v) x / total];
+}
+
+double _rgbHue(double r, double g, double b) {
+  final maxC = math.max(r, math.max(g, b));
+  final minC = math.min(r, math.min(g, b));
+  final delta = maxC - minC;
+  if (delta == 0) return 0;
+  double hue;
+  if (maxC == r) {
+    hue = ((g - b) / delta) % 6;
+  } else if (maxC == g) {
+    hue = (b - r) / delta + 2;
+  } else {
+    hue = (r - g) / delta + 4;
+  }
+  hue /= 6;
+  return hue < 0 ? hue + 1 : hue;
 }
 
 /// Descriptor de estilo de una imagen RGBA de [width]x[height] píxeles.
@@ -115,6 +132,11 @@ Float32List describeRgba(Uint8List rgba, int width, int height, double aspect) {
   final edge = List<double>.filled(_edgeBins, 0);
   final quad = List<double>.filled(4, 0);
   final quadCount = List<double>.filled(4, 0);
+  final composition = List<double>.filled(9, 0);
+  final compositionCount = List<double>.filled(9, 0);
+  final zoneDetail = List<double>.filled(9, 0);
+  final verticalColor = List<double>.filled(12, 0);
+  final lowerColor = List<double>.filled(12, 0);
   for (var y = 1; y < height - 1; y++) {
     for (var x = 1; x < width - 1; x++) {
       final gx = gray[y * width + x + 1] - gray[y * width + x - 1];
@@ -128,11 +150,59 @@ Float32List describeRgba(Uint8List rgba, int width, int height, double aspect) {
       final q = (y * 2 ~/ height) * 2 + (x * 2 ~/ width);
       quad[q] += mag;
       quadCount[q]++;
+      final compositionRow = (y * 3 ~/ height).clamp(0, 2);
+      final compositionCol = (x * 3 ~/ width).clamp(0, 2);
+      final compositionIndex = compositionRow * 3 + compositionCol;
+      composition[compositionIndex] += mag;
+      compositionCount[compositionIndex]++;
+
+      final zoneRow = (y * 3 ~/ height).clamp(0, 2);
+      final zoneCol = (x * 3 ~/ width).clamp(0, 2);
+      zoneDetail[zoneRow * 3 + zoneCol] += mag;
+
+      final colorIndex = (y * width + x) * 4;
+      final r = rgba[colorIndex] / 255.0;
+      final g = rgba[colorIndex + 1] / 255.0;
+      final b = rgba[colorIndex + 2] / 255.0;
+      final maxC = math.max(r, math.max(g, b));
+      final minC = math.min(r, math.min(g, b));
+      final s = maxC == 0 ? 0.0 : (maxC - minC) / maxC;
+      if (y < height ~/ 3) {
+        final hue = _rgbHue(r, g, b);
+        if (s > 0.12) verticalColor[((hue * 12).floor()).clamp(0, 11)] += s;
+      }
+      if (y > height * 2 ~/ 3) {
+        final hue = _rgbHue(r, g, b);
+        if (s > 0.12) lowerColor[((hue * 12).floor()).clamp(0, 11)] += s;
+      }
     }
   }
   for (var q = 0; q < 4; q++) {
     quad[q] = quadCount[q] == 0 ? 0 : (quad[q] / quadCount[q] * 4).clamp(0.0, 1.0);
   }
+
+  final compositionSignal = List<double>.filled(9, 0);
+  for (var c = 0; c < 9; c++) {
+    compositionSignal[c] = compositionCount[c] == 0
+        ? 0
+        : (composition[c] / compositionCount[c]).clamp(0.0, 1.0);
+  }
+  final leftDetail = zoneDetail[0] + zoneDetail[3] + zoneDetail[6];
+  final rightDetail = zoneDetail[2] + zoneDetail[5] + zoneDetail[8];
+  final centerDetail = zoneDetail[1] + zoneDetail[4] + zoneDetail[7];
+  final totalDetail = leftDetail + rightDetail + centerDetail;
+  final position = totalDetail == 0
+      ? [0.0, 1.0, 0.0]
+      : [
+          leftDetail / totalDetail,
+          centerDetail / totalDetail,
+          rightDetail / totalDetail,
+        ];
+  final subjectScale =
+      ((compositionSignal.reduce((a, b) => a + b) / 9).clamp(0.0, 1.0));
+  final sideDifference = (leftDetail - rightDetail).abs();
+  final poseBalance =
+      totalDetail == 0 ? 1.0 : (1 - sideDifference / totalDetail).clamp(0.0, 1.0);
 
   final portrait = ((0.9 - aspect) / 0.4).clamp(0.0, 1.0);
   final landscape = ((aspect - 1.1) / 0.4).clamp(0.0, 1.0);
@@ -146,6 +216,15 @@ Float32List describeRgba(Uint8List rgba, int width, int height, double aspect) {
     _sqrtNormalize(_l1(edge), hellinger: true).map((x) => x * 0.8).toList(),
     quad.map((x) => x * 0.5).toList(),
     orientation.map((x) => x * 0.5).toList(),
+    _sqrtNormalize(compositionSignal).map((x) => x * 0.9).toList(),
+    position.map((x) => x * 0.6).toList(),
+    [subjectScale * 0.5, poseBalance * 0.5],
+    _sqrtNormalize(_l1(verticalColor), hellinger: true)
+        .map((x) => x * 0.7)
+        .toList(),
+    _sqrtNormalize(_l1(lowerColor), hellinger: true)
+        .map((x) => x * 0.7)
+        .toList(),
   ];
   return normalize([for (final p in parts) ...p]);
 }

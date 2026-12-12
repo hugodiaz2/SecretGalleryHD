@@ -288,10 +288,11 @@ class _FaceSuggestScreenState extends State<FaceSuggestScreen> {
     if (result.learnedFolders == 0 && result.learnedStyleFolders == 0) {
       return _message(
         Icons.folder_off_outlined,
-        'Aún no hay rostros ni estilos que aprender',
+        'Aún no hay personas ni estilos que aprender',
         detail: widget.folderId == 0
             ? 'Necesito carpetas con al menos 3 fotos donde aparezca la persona '
-                'o con 8 fotos de un estilo parecido (colores, luz, tipo de foto).'
+                'o con 8 fotos de estilo parecido. Analizo rostro, cabello, '
+                'pose, plano, posición, ropa y fondo como señales secundarias.'
             : 'Las subcarpetas de esta carpeta necesitan al menos 3 fotos '
                 'con la misma persona o 8 fotos de un estilo parecido.',
       );

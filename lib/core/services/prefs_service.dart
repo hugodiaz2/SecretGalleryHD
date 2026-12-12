@@ -31,6 +31,21 @@ class PrefsService {
   static const _keyCamouflageMode = 'camouflage_mode';
   static const _keyAuthMethod = 'auth_method';
   static const _keySlideshowSeconds = 'slideshow_seconds';
+  static const _keyTutorialCompleted = 'tutorial_completed';
+  static const _keyTutorialVersion = 'tutorial_version';
+  static const _currentTutorialVersion = 'v1';
+
+  Future<bool> shouldShowFirstRunTutorial() async {
+    final completed = await _storage.read(key: _keyTutorialCompleted);
+    final version = await _storage.read(key: _keyTutorialVersion);
+    return completed != 'true' || version != _currentTutorialVersion;
+  }
+
+  Future<void> markTutorialCompleted() async {
+    await _storage.write(key: _keyTutorialCompleted, value: 'true');
+    await _storage.write(
+        key: _keyTutorialVersion, value: _currentTutorialVersion);
+  }
 
   // ── Grid ────────────────────────────────────────────────
   Future<GridViewType> getGridType() async {

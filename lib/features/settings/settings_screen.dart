@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'about_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -13,6 +15,7 @@ import '../trash/trash_screen.dart';
 import '../intruders/intruder_screen.dart';
 import '../lock/access_method_screen.dart';
 import '../backup/backup_screen.dart';
+import '../tutorial/tutorial_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -47,6 +50,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Stats
   int _totalPhotos = 0;
   int _totalVideos = 0;
+  int _vaultSizeBytes = 0;
+  bool _vaultSizeLoading = true;
+  bool _vaultSizeError = false;
   int _trashCount = 0;
   int _intruderCount = 0;
 
@@ -95,6 +101,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _trashCount = trash;
       _loading = false;
     });
+    await _calculateVaultSize(allPhotos);
+  }
+
+  Future<void> _calculateVaultSize(
+      List<Map<String, dynamic>> photos) async {
+    if (mounted) {
+      setState(() {
+        _vaultSizeLoading = true;
+        _vaultSizeError = false;
+      });
+    }
+
+    try {
+      var totalBytes = 0;
+      for (final photo in photos) {
+        final file = File(photo['encrypted_path'] as String);
+        if (await file.exists()) totalBytes += await file.length();
+      }
+      if (!mounted) return;
+      setState(() {
+        _vaultSizeBytes = totalBytes;
+        _vaultSizeLoading = false;
+      });
+    } catch (e) {
+      debugPrint('No se pudo calcular el peso de fotos y videos: $e');
+      if (!mounted) return;
+      setState(() {
+        _vaultSizeLoading = false;
+        _vaultSizeError = true;
+      });
+    }
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    const units = ['KB', 'MB', 'GB', 'TB', 'PB'];
+    var size = bytes.toDouble();
+    var unitIndex = -1;
+    do {
+      size /= 1024;
+      unitIndex++;
+    } while (size >= 1024 && unitIndex < units.length - 1);
+    return '${size.toStringAsFixed(1)} ${units[unitIndex]}';
   }
 
   Future<void> _toggle(String key, bool value) async {
@@ -464,6 +513,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           _buildSectionHeader('Información'),
           _buildTile(
+            icon: Icons.play_circle_outline,
+            iconColor: Colors.cyan,
+            title: 'Tutorial de uso',
+            subtitle: 'Cómo agregar, seleccionar y proteger archivos',
+            trailing: Icon(Icons.chevron_right,
+                color: context.colors.textMuted),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const TutorialScreen(),
+              ),
+            ),
+          ),
+          _buildTile(
             icon: Icons.info_outline,
             iconColor: Theme.of(context).colorScheme.primary,
             title: 'Acerca de',
@@ -514,6 +577,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Expanded(
                   child: _statItem(Icons.delete_outline,
                       '$_trashCount', 'Papelera')),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Divider(color: Colors.white24, height: 1),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(Icons.storage_outlined,
+                  color: context.colors.textPrimary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Peso de fotos y videos',
+                    style: GoogleFonts.poppins(
+                        color: context.colors.textSecondary, fontSize: 11)),
+              ),
+              if (_vaultSizeLoading)
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: context.colors.textPrimary),
+                )
+              else
+                Text(
+                  _vaultSizeError
+                      ? 'No disponible'
+                      : _formatBytes(_vaultSizeBytes),
+                  style: GoogleFonts.poppins(
+                      color: context.colors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600),
+                ),
             ],
           ),
         ],

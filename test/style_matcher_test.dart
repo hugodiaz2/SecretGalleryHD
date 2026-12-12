@@ -57,6 +57,22 @@ Float32List _noise(int seed) => describeRgba(
     }, seed),
     _w, _h, 1);
 
+Float32List _subjectPosition(int seed, {required bool left}) =>
+    describeRgba(
+      _image((x, y, r, c) {
+        final n = r.nextInt(8);
+        final subject = left ? x < _w / 3 : x > _w * 2 / 3;
+        if (subject && y > _h / 5 && y < _h * 4 / 5) {
+          c..[0] = 40 + n..[1] = 30 + n..[2] = 20 + n;
+        } else {
+          c..[0] = 190 + n..[1] = 210 + n..[2] = 220;
+        }
+      }, seed),
+      _w,
+      _h,
+      4 / 3,
+    );
+
 void main() {
   test('el descriptor es estable y normalizado', () {
     final a = _sea(1), b = _sea(1);
@@ -115,5 +131,24 @@ void main() {
     final m = meanVector(items);
     expect(buildStyleProfile(9, items.map((v) => centerVector(v, m)).toList()),
         isNull);
+  });
+
+  test('la composición distingue sujeto a un lado de otro', () {
+    final left = [for (var i = 0; i < 12; i++) _subjectPosition(i, left: true)];
+    final right =
+        [for (var i = 0; i < 12; i++) _subjectPosition(100 + i, left: false)];
+    final mean = meanVector([...left, ...right]);
+    final profiles = [
+      buildStyleProfile(1, left.map((v) => centerVector(v, mean)).toList())!,
+      buildStyleProfile(2, right.map((v) => centerVector(v, mean)).toList())!,
+    ];
+    expect(matchStyle(
+            centerVector(_subjectPosition(900, left: true), mean), profiles)
+        ?.folderId,
+        1);
+    expect(matchStyle(
+            centerVector(_subjectPosition(901, left: false), mean), profiles)
+        ?.folderId,
+        2);
   });
 }

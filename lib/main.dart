@@ -18,6 +18,7 @@ import 'features/lock/fingerprint_screen.dart';
 import 'features/lock/access_method_screen.dart';
 import 'features/albums/albums_screen.dart';
 import 'features/camouflage/calculator_screen.dart';
+import 'features/tutorial/tutorial_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -91,6 +92,7 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
   bool _unlocked = false;
   bool _choosingMethod = false;
   AuthMethod _authMethod = AuthMethod.pin;
+  bool _firstSetupTutorialPending = false;
 
   @override
   void initState() {
@@ -129,7 +131,10 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
           _authMethod = method;
           _camouflageMode = camouflage;
         });
-      if (await PrefsService.instance.getCloseOnMinimize()) exit(0);
+      if (Platform.isAndroid &&
+          await PrefsService.instance.getCloseOnMinimize()) {
+        exit(0);
+      }
     } catch (_) {
       // Failure to read an optional preference must never bypass the lock.
     }
@@ -168,6 +173,9 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
       if (!has && await CryptoService.hasProtectedFiles()) {
         throw StateError('Missing access credentials for an existing vault');
       }
+      if (!has) {
+        _firstSetupTutorialPending = true;
+      }
       final camouflage = has && await PrefsService.instance.getCamouflageMode();
       final authMethod = await PrefsService.instance.getAuthMethod();
       if (!mounted) return;
@@ -204,6 +212,17 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
       _choosingMethod = false;
       _unlocked = true;
     });
+    if (_firstSetupTutorialPending) {
+      _firstSetupTutorialPending = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const TutorialScreen(automatic: true),
+          ),
+        );
+      });
+    }
   }
 
   @override

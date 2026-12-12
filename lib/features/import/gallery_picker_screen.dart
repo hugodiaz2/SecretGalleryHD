@@ -136,9 +136,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
-      if (_tabController.indexIsChanging ||
-          _activeTab == _tabController.index ||
-          _importing) return;
+      if (_activeTab == _tabController.index || _importing) return;
       setState(() {
         _activeTab = _tabController.index;
         _currentAlbum = null;
@@ -373,7 +371,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
               if (_currentAlbum != null) {
                 setState(() {
                   _endSweep();
-            ++_loadGeneration;
+                  ++_loadGeneration;
                   _currentAlbum = null;
                   _assets = [];
                   _selectedIds.clear();
@@ -437,7 +435,15 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
                 )
               : null,
         ),
-        body: _currentAlbum == null ? _buildAlbumsGrid() : _buildAssetsGrid(),
+        body: _currentAlbum == null
+            ? TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildAlbumsGrid(),
+                  _buildAlbumsGrid(),
+                ],
+              )
+            : _buildAssetsGrid(),
       ),
     );
   }

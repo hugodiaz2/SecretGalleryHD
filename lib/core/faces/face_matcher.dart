@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'face_attributes.dart';
 
 /// Lógica pura (sin plugins) para decidir a qué carpeta se parece un rostro.
 /// Los vectores se normalizan, así que la similitud es el coseno (producto punto).
@@ -10,7 +11,9 @@ class StoredFace {
   final int faceCount; // rostros válidos en esa foto
   final double area; // fracción del cuadro que ocupa el rostro
   final Float32List embedding;
-  const StoredFace(this.path, this.faceCount, this.area, this.embedding);
+  final FaceVisualAttributes? attributes;
+  const StoredFace(this.path, this.faceCount, this.area, this.embedding,
+      {this.attributes});
 }
 
 /// Huella de una persona dentro de una carpeta.
@@ -162,4 +165,109 @@ FaceHit? matchFaceRelaxed(Float32List face, List<FaceProfile> profiles) {
 FaceProfile augmentProfile(FaceProfile base, List<Float32List> extra) {
   if (extra.isEmpty) return base;
   return buildProfile(base.folderId, [...base.members, ...extra]) ?? base;
+}
+
+/// Señal visual secundaria para complementar la identidad facial. No decide
+/// sola: solo refina y explica una coincidencia ya encontrada por FaceNet.
+double visualAttributeScore(
+    List<StoredFace> folderMembers, FaceVisualAttributes? candidate) {
+  if (candidate == null) return 0;
+  var hairMatches = 0;
+  var hairSamples = 0;
+  var shapeMatches = 0;
+  var shapeSamples = 0;
+  var selfieDistance = 0.0;
+  var selfieSamples = 0;
+  var clothingSimilarity = 0.0;
+  var clothingSamples = 0;
+  var backgroundSimilarity = 0.0;
+  var backgroundSamples = 0;
+  var poseMatches = 0;
+  var poseSamples = 0;
+  var positionMatches = 0;
+  var positionSamples = 0;
+  var photoTypeMatches = 0;
+  var photoTypeSamples = 0;
+
+  for (final member in folderMembers) {
+    final attributes = member.attributes;
+    if (attributes == null) continue;
+    if (candidate.hairConfidence > 0 &&
+        attributes.hairConfidence > 0 &&
+        candidate.hairColor != 'desconocido' &&
+        attributes.hairColor != 'desconocido') {
+      hairSamples++;
+      if (candidate.hairColor == attributes.hairColor) hairMatches++;
+    }
+    if (candidate.faceShape != 'desconocido' &&
+        attributes.faceShape != 'desconocido') {
+      shapeSamples++;
+      if (candidate.faceShape == attributes.faceShape) shapeMatches++;
+    }
+    if (candidate.pose != 'desconocido' && attributes.pose != 'desconocido') {
+      poseSamples++;
+      if (candidate.pose == attributes.pose) poseMatches++;
+    }
+    if (candidate.position != 'centro' &&
+        attributes.position != 'centro') {
+      positionSamples++;
+      if (candidate.position == attributes.position) positionMatches++;
+    } else if (candidate.position == attributes.position &&
+        candidate.position != 'desconocido') {
+      positionSamples++;
+      positionMatches++;
+    }
+    if (candidate.photoType != 'desconocido' &&
+        attributes.photoType != 'desconocido') {
+      photoTypeSamples++;
+      if (candidate.photoType == attributes.photoType) photoTypeMatches++;
+    }
+    if (candidate.selfieScore > 0 && attributes.selfieScore > 0) {
+      selfieSamples++;
+      selfieDistance +=
+          (1 - (candidate.selfieScore - attributes.selfieScore).abs());
+    }
+    final clothing = candidate.clothingVector;
+    if (clothing.any((v) => v != 0) &&
+        attributes.clothingVector.any((v) => v != 0)) {
+      clothingSamples++;
+      clothingSimilarity +=
+          vectorSimilarity(clothing, attributes.clothingVector);
+    }
+    final background = candidate.backgroundVector;
+    if (background.any((v) => v != 0) &&
+        attributes.backgroundVector.any((v) => v != 0)) {
+      backgroundSamples++;
+      backgroundSimilarity +=
+          vectorSimilarity(background, attributes.backgroundVector);
+    }
+  }
+
+  var score = 0.0;
+  if (hairSamples > 0) {
+    score += (hairMatches / hairSamples) * 0.30;
+  }
+  if (shapeSamples > 0) {
+    score += (shapeMatches / shapeSamples) * 0.15;
+  }
+  if (poseSamples > 0) {
+    score += (poseMatches / poseSamples) * 0.12;
+  }
+  if (positionSamples > 0) {
+    score += (positionMatches / positionSamples) * 0.08;
+  }
+  if (photoTypeSamples > 0) {
+    score += (photoTypeMatches / photoTypeSamples) * 0.10;
+  }
+  if (selfieSamples > 0) {
+    score += (selfieDistance / selfieSamples) * 0.15;
+  }
+  if (clothingSamples > 0) {
+    score += (clothingSimilarity / clothingSamples).clamp(0.0, 1.0) * 0.20;
+  }
+  if (backgroundSamples > 0) {
+    score +=
+        (backgroundSimilarity / backgroundSamples).clamp(0.0, 1.0) * 0.20;
+  }
+  return score.clamp(0.0, 0.55);
 }
