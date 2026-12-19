@@ -13,8 +13,9 @@ class DeviceGallery implements TransferGallery {
     final cached = _cachedSdk;
     if (cached != null) return cached;
     final sdk = await _channel.invokeMethod<int>('sdkInt');
-    if (sdk == null)
+    if (sdk == null) {
       throw StateError('No se pudo consultar la versión de Android.');
+    }
     _cachedSdk = sdk;
     return sdk;
   }
@@ -56,7 +57,8 @@ class DeviceGallery implements TransferGallery {
   }
 
   @override
-  Future<AssetEntity> publish(File source, String name, bool video) async {
+  Future<AssetEntity> publish(File source, String name, bool video,
+      {DateTime? creationDate, String? relativePath}) async {
     if (Platform.isAndroid) {
       final sdk = await _androidSdk();
       if (sdk <= 28) {
@@ -65,6 +67,8 @@ class DeviceGallery implements TransferGallery {
         final id = await _channel.invokeMethod<String>('publishLegacy', {
           'source': source.path,
           'name': name,
+          'creationDateMillis': creationDate?.millisecondsSinceEpoch,
+          'relativePath': relativePath ?? 'DCIM/Secret',
         });
         final asset = id == null ? null : await find(id);
         if (asset == null) {
@@ -74,10 +78,14 @@ class DeviceGallery implements TransferGallery {
       }
     }
     return video
-        ? PhotoManager.editor
-            .saveVideo(source, title: name, relativePath: 'DCIM/Secret')
+        ? PhotoManager.editor.saveVideo(source,
+            title: name,
+            relativePath: relativePath ?? 'DCIM/Secret',
+            creationDate: creationDate)
         : PhotoManager.editor.saveImageWithPath(source.path,
-            title: name, relativePath: 'DCIM/Secret');
+            title: name,
+            relativePath: relativePath ?? 'DCIM/Secret',
+            creationDate: creationDate);
   }
 
   @override

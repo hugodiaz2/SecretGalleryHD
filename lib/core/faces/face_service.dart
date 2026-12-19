@@ -234,21 +234,21 @@ class FaceService {
         options: FaceDetectorOptions(
       performanceMode: FaceDetectorMode.accurate,
       minFaceSize: 0.04,
-      enableContours: true,
-      enableClassification: true,
+      enableContours: false,
+      enableClassification: false,
     ));
     _deepDetector = FaceDetector(
         options: FaceDetectorOptions(
       performanceMode: FaceDetectorMode.accurate,
       minFaceSize: 0.02,
-      enableContours: true,
-      enableClassification: true,
+      enableContours: false,
+      enableClassification: false,
     ));
   }
 
   Future<void> dispose() async {
     _disposeRequested = true;
-    if (_activeAnalyses == 0) {
+    if (_activeAnalyses == 0 && _loading == null) {
       await _closeResources();
     }
   }
@@ -284,14 +284,17 @@ class FaceService {
         return null;
       }
 
+      ui.ImmutableBuffer? buffer;
+      ui.ImageDescriptor? descriptor;
+      ui.Codec? codec;
       ui.Image? image;
       Directory? tempDir;
       try {
-        final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-        final descriptor = await ui.ImageDescriptor.encoded(buffer);
+        buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+        descriptor = await ui.ImageDescriptor.encoded(buffer);
         final maxSide = deep ? _deepMaxSide : _maxSide;
         final longest = math.max(descriptor.width, descriptor.height);
-        final codec = longest > maxSide
+        codec = longest > maxSide
             ? await descriptor.instantiateCodec(
                 targetWidth:
                     descriptor.width >= descriptor.height ? maxSide : null,
@@ -301,8 +304,11 @@ class FaceService {
         final frame = await codec.getNextFrame();
         image = frame.image;
         codec.dispose();
+        codec = null;
         descriptor.dispose();
+        descriptor = null;
         buffer.dispose();
+        buffer = null;
 
         // ML Kit lee un archivo. Se escribe una copia reducida en el caché
         // privado de la app y se borra de inmediato.
@@ -351,6 +357,9 @@ class FaceService {
       } finally {
         _endAnalysis();
         image?.dispose();
+        codec?.dispose();
+        descriptor?.dispose();
+        buffer?.dispose();
         if (tempDir != null) {
           try {
             await tempDir.delete(recursive: true);

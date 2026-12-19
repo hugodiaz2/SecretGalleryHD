@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'package:path/path.dart' as p;
 
 String validateBackupEntryName(String name) {
-  if (name == 'vault.db' || name == 'secrets.enc' || name == 'meta.json')
+  if (name == 'vault.db' || name == 'secrets.enc' || name == 'meta.json') {
     return name;
-  if (!name.startsWith('files/'))
+  }
+  if (!name.startsWith('files/')) {
     throw const FormatException('Entrada de respaldo no admitida');
+  }
   final leaf = name.substring(6);
   if (leaf.isEmpty ||
       leaf == '.' ||
@@ -43,7 +45,8 @@ void validateBackupSecrets(Map<String, dynamic> secrets) {
 String relocateBackupPath(
     String oldPath, String vaultPath, Set<String> available) {
   final name = p.posix.basename(oldPath.replaceAll('\\', '/'));
-  if (!available.contains(name))
+  if (!available.contains(name)) {
     throw const FormatException('Faltan archivos en el respaldo');
+  }
   return p.join(vaultPath, name);
 }

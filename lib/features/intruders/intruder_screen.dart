@@ -111,11 +111,12 @@ class _IntruderScreenState extends State<IntruderScreen> {
     );
     if (confirm != true) return;
 
-    for (final item in _items) {
+    final items = List.of(_items);
+    await _db.deleteAllIntruders();
+    for (final item in items) {
       await MediaService.instance
           .deleteEncryptedFile(item['encrypted_path']);
     }
-    await _db.deleteAllIntruders();
     _load();
   }
 
@@ -135,16 +136,15 @@ class _IntruderScreenState extends State<IntruderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        if (_selecting) {
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selecting) {
           setState(() {
             _selecting = false;
             _selectedIds.clear();
           });
-          return false;
         }
-        return true;
       },
       child: Scaffold(
         backgroundColor: context.colors.bg,
@@ -248,13 +248,14 @@ class _IntruderScreenState extends State<IntruderScreen> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        _IntruderThumb(item: item),
+                        _IntruderThumb(
+                            key: ValueKey('intruder-$id'), item: item),
                         if (isSelected)
                           Container(
                               color: Theme.of(context)
                                   .colorScheme
                                   .primary
-                                  .withOpacity(0.4)),
+                                  .withValues(alpha: 0.4)),
                         Positioned(
                           bottom: 0,
                           left: 0,
@@ -282,7 +283,7 @@ class _IntruderScreenState extends State<IntruderScreen> {
 
 class _IntruderThumb extends StatefulWidget {
   final Map<String, dynamic> item;
-  const _IntruderThumb({required this.item});
+  const _IntruderThumb({super.key, required this.item});
 
   @override
   State<_IntruderThumb> createState() => _IntruderThumbState();
@@ -290,14 +291,29 @@ class _IntruderThumb extends StatefulWidget {
 
 class _IntruderThumbState extends State<_IntruderThumb> {
   Uint8List? _bytes;
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_IntruderThumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item['encrypted_path'] != widget.item['encrypted_path']) {
+      _load();
+    }
+  }
+
+  void _load() {
+    final version = ++_version;
+    _bytes = null;
     CryptoService()
         .decryptFile(widget.item['encrypted_path'])
         .then((b) {
-      if (mounted) setState(() => _bytes = b);
+      if (mounted && version == _version) setState(() => _bytes = b);
     }).catchError((_) {});
   }
 
@@ -322,6 +338,7 @@ class _IntruderViewer extends StatefulWidget {
 
 class _IntruderViewerState extends State<_IntruderViewer> {
   Uint8List? _bytes;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -330,7 +347,9 @@ class _IntruderViewerState extends State<_IntruderViewer> {
         .decryptFile(widget.item['encrypted_path'])
         .then((b) {
       if (mounted) setState(() => _bytes = b);
-    }).catchError((_) {});
+    }).catchError((_) {
+      if (mounted) setState(() => _failed = true);
+    });
   }
 
   @override
@@ -345,7 +364,9 @@ class _IntruderViewerState extends State<_IntruderViewer> {
       body: Center(
         child: _bytes != null
             ? InteractiveViewer(child: Image.memory(_bytes!))
-            : const CircularProgressIndicator(color: Colors.white38),
+            : _failed
+                ? const Icon(Icons.broken_image, color: Colors.white38, size: 56)
+                : const CircularProgressIndicator(color: Colors.white38),
       ),
     );
   }

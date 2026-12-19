@@ -66,18 +66,18 @@ class _LockHeaderState extends State<LockHeader>
                     color: const Color(0xFF12122A),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF3D5AFE).withOpacity(0.25 * v),
+                        color: const Color(0xFF3D5AFE).withValues(alpha: 0.25 * v),
                         blurRadius: 30 * v,
                         spreadRadius: 4 * v,
                       ),
                       BoxShadow(
-                        color: const Color(0xFF7C4DFF).withOpacity(0.15 * v),
+                        color: const Color(0xFF7C4DFF).withValues(alpha: 0.15 * v),
                         blurRadius: 60 * v,
                         spreadRadius: 8 * v,
                       ),
                     ],
                     border: Border.all(
-                      color: const Color(0xFF3D5AFE).withOpacity(0.3 * v),
+                      color: const Color(0xFF3D5AFE).withValues(alpha: 0.3 * v),
                       width: 1.5,
                     ),
                   ),
@@ -170,8 +170,8 @@ class _LockHeaderState extends State<LockHeader>
                     gradient: LinearGradient(
                       colors: [
                         Colors.transparent,
-                        const Color(0xFF3D5AFE).withOpacity(v),
-                        const Color(0xFF7C4DFF).withOpacity(v),
+                        const Color(0xFF3D5AFE).withValues(alpha: v),
+                        const Color(0xFF7C4DFF).withValues(alpha: v),
                         Colors.transparent,
                       ],
                     ),

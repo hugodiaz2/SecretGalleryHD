@@ -31,7 +31,7 @@ class ViewSelectorSheet extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.5),
+              color: Colors.black.withValues(alpha: 0.5),
               blurRadius: 20,
               spreadRadius: 2,
             ),
@@ -67,7 +67,7 @@ class ViewSelectorSheet extends StatelessWidget {
                     height: 72,
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFF1565C0).withOpacity(0.2)
+                          ? const Color(0xFF1565C0).withValues(alpha: 0.2)
                           : const Color(0xFF2A2A2A),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(

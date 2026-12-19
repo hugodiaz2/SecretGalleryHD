@@ -106,6 +106,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
       _showPhotoPreview = photoPreview;
       _showFolderPreview = folderPreview;
     });
+    _applySort(_currentSort);
   }
 
   Future<int> _fileSize(String path) async {
@@ -187,7 +188,9 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
 
   Future<void> _createSubFolder() async {
     final ctrl = TextEditingController();
-    final name = await showDialog<String>(
+    final String? name;
+    try {
+      name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).extension<AppColors>()!.surface,
@@ -224,6 +227,9 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
         ],
       ),
     );
+    } finally {
+      ctrl.dispose();
+    }
     if (name != null && name.isNotEmpty) {
       final now = DateTime.now().millisecondsSinceEpoch;
       await _attempt(() => _db.insertFolder({
@@ -238,7 +244,9 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
 
   Future<void> _renameFolder(Map<String, dynamic> folder) async {
     final ctrl = TextEditingController(text: folder['name']);
-    final name = await showDialog<String>(
+    final String? name;
+    try {
+      name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).extension<AppColors>()!.surface,
@@ -273,6 +281,9 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
         ],
       ),
     );
+    } finally {
+      ctrl.dispose();
+    }
     if (name != null && name.isNotEmpty) {
       await _attempt(() => _db.updateFolder(folder['id'] as int, {
             'name': name,
@@ -633,9 +644,9 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
             compareGalleryNames(a['original_name'] ?? '', b['original_name'] ?? ''));
       } else if (v == 'za') {
         _filteredSubFolders.sort((a, b) =>
-            (b['name'] as String).compareTo(a['name'] as String));
+            compareGalleryNames(b['name'] as String, a['name'] as String));
         _filteredPhotos.sort((a, b) =>
-            (b['original_name'] ?? '').compareTo(a['original_name'] ?? ''));
+            compareGalleryNames(b['original_name'] ?? '', a['original_name'] ?? ''));
       } else if (v == 'newest') {
         _filteredPhotos.sort((a, b) =>
             (b['date_added'] as int).compareTo(a['date_added'] as int));
@@ -650,18 +661,17 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        if (_isSelecting) {
+    return PopScope(
+      canPop: !_isSelecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isSelecting) {
           setState(() {
             _selectingPhotos = false;
             _selectingFolders = false;
             _selectedPhotoIds.clear();
             _selectedFolderIds.clear();
           });
-          return false;
         }
-        return true;
       },
       child: Scaffold(
         backgroundColor: context.colors.bg,
@@ -833,7 +843,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
+                        color: Colors.black.withValues(alpha: 0.05),
                         blurRadius: 14,
                         offset: const Offset(0, 8),
                       ),
@@ -929,7 +939,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Theme.of(context).colorScheme.primary.withOpacity(0.35),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
                           blurRadius: 20,
                           spreadRadius: 0.5,
                         ),
@@ -1030,8 +1040,10 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
       if (mounted) setState(() => _currentSort = 'manual');
       if (mounted) await _load();
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No se pudo guardar el orden. Intenta de nuevo.')));
+      }
     } finally {
       if (mounted) setState(() { _movingByDrag = false; _pendingOrder = null; });
     }
@@ -1188,7 +1200,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
 
           return _dropFolder(folder, child: ListTile(
             tileColor: isSelected
-                ? Theme.of(context).colorScheme.primary.withOpacity(0.15)
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                 : Colors.transparent,
             onTap: () {
               if (_selectingFolders) {
@@ -1232,7 +1244,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
                   Positioned.fill(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withOpacity(0.4),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(Icons.check,
@@ -1266,7 +1278,7 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
 
         return _dragPhoto(photo, child: ListTile(
           tileColor: isSelected
-              ? Theme.of(context).colorScheme.primary.withOpacity(0.15)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
               : Colors.transparent,
           onTap: () {
             if (_selectingPhotos) {
@@ -1309,12 +1321,16 @@ class _FolderDetailScreenState extends State<FolderDetailScreen> {
           },
           leading: Stack(
             children: [
-              _ListPhotoThumb(photo: photo),
+              _ListPhotoThumb(
+                key: ValueKey('list_sub_photo_$id'),
+                photo: photo,
+                showPreview: _showPhotoPreview,
+              ),
               if (isSelected)
                 Positioned.fill(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withOpacity(0.4),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(Icons.check,
@@ -1372,10 +1388,10 @@ class _MiniFab extends StatelessWidget {
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withOpacity(0.14), width: 1),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 1),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.12),
+                color: Colors.black.withValues(alpha: 0.12),
                 blurRadius: 12,
                 offset: const Offset(0, 8),
               ),
@@ -1405,7 +1421,9 @@ class _MiniFab extends StatelessWidget {
 // ── Miniatura foto en lista ──────────────────────────────────
 class _ListPhotoThumb extends StatefulWidget {
   final Map<String, dynamic> photo;
-  const _ListPhotoThumb({required this.photo});
+  final bool showPreview;
+  const _ListPhotoThumb(
+      {super.key, required this.photo, this.showPreview = true});
 
   @override
   State<_ListPhotoThumb> createState() => _ListPhotoThumbState();
@@ -1413,14 +1431,31 @@ class _ListPhotoThumb extends StatefulWidget {
 
 class _ListPhotoThumbState extends State<_ListPhotoThumb> {
   Uint8List? _bytes;
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_ListPhotoThumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photo['encrypted_path'] != widget.photo['encrypted_path'] ||
+        oldWidget.showPreview != widget.showPreview) {
+      _load();
+    }
+  }
+
+  void _load() {
+    final version = ++_version;
+    _bytes = null;
+    if (!widget.showPreview) return;
     MediaService.instance
         .getPhotoThumbnail(widget.photo['encrypted_path'])
         .then((b) {
-      if (mounted) setState(() => _bytes = b);
+      if (mounted && version == _version) setState(() => _bytes = b);
     });
   }
 
@@ -1433,7 +1468,7 @@ class _ListPhotoThumbState extends State<_ListPhotoThumb> {
         borderRadius: BorderRadius.circular(8),
       ),
       clipBehavior: Clip.antiAlias,
-      child: _bytes != null
+      child: widget.showPreview && _bytes != null
           ? Image.memory(_bytes!, fit: BoxFit.cover)
           : Icon(Icons.photo, color: context.colors.textFaint, size: 24),
     );

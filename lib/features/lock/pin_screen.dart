@@ -138,6 +138,7 @@ class _PinScreenState extends State<PinScreen> with TickerProviderStateMixin {
       _checking = true;
       Future.delayed(const Duration(milliseconds: 200), () async {
         try {
+          if (!mounted) return;
           await _onComplete();
         } finally {
           _checking = false;
@@ -396,7 +397,7 @@ class _PinScreenState extends State<PinScreen> with TickerProviderStateMixin {
                   boxShadow: filled && !_error
                       ? [
                           BoxShadow(
-                            color: Colors.white.withOpacity(0.5),
+                            color: Colors.white.withValues(alpha: 0.5),
                             blurRadius: 8,
                             spreadRadius: 1,
                           )
@@ -535,10 +536,10 @@ class _KeyBtnState extends State<_KeyBtn>
               height: widget.height,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                color: Color.lerp(Colors.white.withOpacity(0.05),
-                    _glowColor.withOpacity(0.35), t),
+                color: Color.lerp(Colors.white.withValues(alpha: 0.05),
+                    _glowColor.withValues(alpha: 0.35), t),
                 border: Border.all(
-                  color: Color.lerp(Colors.white.withOpacity(0.08),
+                  color: Color.lerp(Colors.white.withValues(alpha: 0.08),
                       _glowColor, t)!,
                   width: 1 + t,
                 ),
@@ -546,7 +547,7 @@ class _KeyBtnState extends State<_KeyBtn>
                     ? null
                     : [
                         BoxShadow(
-                          color: _glowColor.withOpacity(0.5 * t),
+                          color: _glowColor.withValues(alpha: 0.5 * t),
                           blurRadius: 20 * t,
                           spreadRadius: 1.5 * t,
                         ),

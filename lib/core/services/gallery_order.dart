@@ -27,6 +27,57 @@ List<Map<String, dynamic>> galleryItems(
 String galleryItemKey(Map<String, dynamic> item) =>
     '${item['type']}:${item['data']['id']}';
 
+Map<int, String> publicFolderRelativePaths(
+    List<Map<String, dynamic>> folders, Iterable<int> roots) {
+  final byId = <int, Map<String, dynamic>>{
+    for (final folder in folders) folder['id'] as int: folder,
+  };
+  final children = <int, List<int>>{};
+  for (final folder in folders) {
+    final parent = folder['parent_id'] as int?;
+    if (parent != null) {
+      children.putIfAbsent(parent, () => []).add(folder['id'] as int);
+    }
+  }
+  final paths = <int, String>{};
+  final visited = <int>{};
+  final selected = roots.toSet();
+  final parentById = <int, int?>{
+    for (final folder in folders)
+      folder['id'] as int: folder['parent_id'] as int?,
+  };
+
+  bool hasSelectedAncestor(int id) {
+    final seen = <int>{};
+    var parent = parentById[id];
+    while (parent != null && seen.add(parent)) {
+      if (selected.contains(parent)) return true;
+      parent = parentById[parent];
+    }
+    return false;
+  }
+
+  void visit(int id, String prefix) {
+    if (!visited.add(id)) return;
+    final folder = byId[id];
+    if (folder == null) return;
+    final rawName = folder['name'] as String? ?? '';
+    var name = rawName.trim().replaceAll(RegExp(r'[\/\\:*?"<>|]'), '_');
+    if (name.isEmpty || name == '.' || name == '..') name = 'Carpeta';
+    final path = '$prefix/$name';
+    paths[id] = path;
+    for (final child in children[id] ?? const <int>[]) {
+      visit(child, path);
+    }
+  }
+
+  for (final root in selected.where((id) => !hasSelectedAncestor(id))) {
+    visited.clear();
+    visit(root, 'DCIM/Secret');
+  }
+  return paths;
+}
+
 List<Map<String, dynamic>> reorderGalleryItems(List<Map<String, dynamic>> items,
     Set<int> ids, bool folders, String targetKey,
     {required bool after}) {
@@ -64,22 +115,46 @@ int compareGalleryNames(String left, String right) {
     if (RegExp(r'^[0-9]').hasMatch(name)) return 1;
     return 2;
   }
+
   String normalized(String name) {
-    const accents = {'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a',
-      'é': 'e', 'è': 'e', 'ë': 'e', 'ê': 'e',
-      'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i',
-      'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o',
-      'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u', 'ñ': 'n~'};
+    const accents = {
+      'á': 'a',
+      'à': 'a',
+      'ä': 'a',
+      'â': 'a',
+      'é': 'e',
+      'è': 'e',
+      'ë': 'e',
+      'ê': 'e',
+      'í': 'i',
+      'ì': 'i',
+      'ï': 'i',
+      'î': 'i',
+      'ó': 'o',
+      'ò': 'o',
+      'ö': 'o',
+      'ô': 'o',
+      'ú': 'u',
+      'ù': 'u',
+      'ü': 'u',
+      'û': 'u',
+      'ñ': 'n~'
+    };
     return name.split('').map((letter) => accents[letter] ?? letter).join();
   }
+
   final category = group(a).compareTo(group(b));
   if (category != 0) return category;
   final name = normalized(a).compareTo(normalized(b));
   return name != 0 ? name : a.compareTo(b);
 }
+
 /// Insert into the target's old position; intervening items shift, never swap.
 List<Map<String, dynamic>> placeGalleryItemsAtTarget(
-    List<Map<String, dynamic>> items, Set<int> ids, bool folders, String targetKey) {
+    List<Map<String, dynamic>> items,
+    Set<int> ids,
+    bool folders,
+    String targetKey) {
   final type = folders ? 'folder' : 'photo';
   bool selected(Map<String, dynamic> item) =>
       item['type'] == type && ids.contains(item['data']['id']);

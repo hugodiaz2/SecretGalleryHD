@@ -11,16 +11,16 @@ void main() {
             body: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectedMediaDrag(
+        const SelectedMediaDrag(
             enabled: true,
-            ids: const [7, 9, 12],
-            photo: const {
+            ids: [7, 9, 12],
+            photo: {
               'id': 7,
               'original_name': 'photo.jpg',
               'encrypted_path': 'fake.enc'
             },
             showPreview: false,
-            child: const SizedBox(
+            child: SizedBox(
                 key: Key('source'),
                 width: 100,
                 height: 100,
@@ -93,16 +93,16 @@ void main() {
       controller: controller,
       itemCount: 60,
       itemBuilder: (_, index) => index == 0
-          ? SelectedMediaDrag(
+          ? const SelectedMediaDrag(
               enabled: true,
-              ids: const [7],
-              photo: const {
+              ids: [7],
+              photo: {
                 'id': 7,
                 'original_name': 'photo.jpg',
                 'encrypted_path': 'fake.enc'
               },
               showPreview: false,
-              child: const SizedBox(
+              child: SizedBox(
                   key: Key('source'),
                   height: 100,
                   child: ColoredBox(color: Colors.blue)))
@@ -135,13 +135,13 @@ void main() {
             body: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectedMediaDrag(
+        const SelectedMediaDrag(
             enabled: true,
             isFolder: true,
-            ids: const [4, 5],
-            photo: const {'id': 4, 'name': 'Carpeta'},
+            ids: [4, 5],
+            photo: {'id': 4, 'name': 'Carpeta'},
             showPreview: false,
-            child: const SizedBox(
+            child: SizedBox(
                 key: Key('source'),
                 width: 100,
                 height: 100,

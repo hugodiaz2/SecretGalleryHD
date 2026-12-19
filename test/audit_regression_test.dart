@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:secret_gallery/core/services/vault_activity.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -23,14 +23,6 @@ if (flutterVersionName == null) {
 }
 
 android {
-
-    android {
-    compileSdkVersion 34
-    defaultConfig {
-        minSdkVersion flutter.minSdkVersion
-        targetSdkVersion 34
-    }
-}
     namespace "com.example.secret_gallery"
     compileSdk flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion

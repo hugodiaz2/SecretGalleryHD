@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:encrypt/encrypt.dart';
@@ -70,8 +69,9 @@ class CryptoService {
         'key': key.bytes,
         'iv': iv.bytes,
       });
-      if (saved == null)
+      if (saved == null) {
         throw StateError('No se pudo guardar el archivo privado.');
+      }
       return saved;
     }
     return compute(_encryptOnWorker, (
@@ -108,8 +108,9 @@ class CryptoService {
         'destination': destinationPath,
         'key': key.bytes,
       });
-      if (digest == null)
+      if (digest == null) {
         throw StateError('No se pudo verificar el archivo privado.');
+      }
       return digest;
     }
     return compute(_prepareExportOnWorker,
@@ -149,7 +150,13 @@ class CryptoService {
   Future<void> setRawKeyBase64(String base64Key) async {
     final restoredKey = Key.fromBase64(base64Key);
     if (restoredKey.bytes.length != 32) throw ArgumentError('Invalid AES key');
-    if (_loadingKey != null) await _loadingKey;
+    if (_loadingKey != null) {
+      try {
+        await _loadingKey;
+      } catch (_) {
+        // Restoring a backup must still be able to replace a missing/corrupt key.
+      }
+    }
     await _storage.write(key: _keyName, value: base64Key);
     _key = Key.fromBase64(base64Key);
   }
@@ -179,8 +186,9 @@ String _encryptOnWorker(
 
 Uint8List _decryptOnWorker(({String path, Uint8List key}) job) {
   final combined = File(job.path).readAsBytesSync();
-  if (combined.length < 16)
+  if (combined.length < 16) {
     throw const FormatException('Invalid encrypted file');
+  }
   final cipher = Encrypter(AES(Key(job.key)));
   return Uint8List.fromList(cipher.decryptBytes(
     Encrypted(Uint8List.sublistView(combined, 16)),

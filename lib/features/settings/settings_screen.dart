@@ -204,9 +204,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case 'maxBrightness':
   await PrefsService.instance.saveMaxBrightness(value);
   if (value) {
-    await ScreenBrightness().setScreenBrightness(1.0);
+    await ScreenBrightness().setApplicationScreenBrightness(1.0);
   } else {
-    await ScreenBrightness().resetScreenBrightness();
+    await ScreenBrightness().resetApplicationScreenBrightness();
   }
   setState(() => _maximizeBrightness = value);
   break;
@@ -660,7 +660,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       leading: Container(
         width: 38, height: 38,
         decoration: BoxDecoration(
-          color: iconColor.withOpacity(0.15),
+          color: iconColor.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(icon, color: iconColor, size: 20),
@@ -690,7 +690,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       leading: Container(
         width: 38, height: 38,
         decoration: BoxDecoration(
-          color: iconColor.withOpacity(0.15),
+          color: iconColor.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(icon, color: iconColor, size: 20),
@@ -706,10 +706,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       trailing: Switch(
         value: value,
         onChanged: onChanged,
-        activeColor: Theme.of(context).colorScheme.primary,
+        activeThumbColor: Theme.of(context).colorScheme.primary,
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return Theme.of(context).colorScheme.primary.withOpacity(0.3);
+            return Theme.of(context).colorScheme.primary.withValues(alpha: 0.3);
           }
           return context.colors.textGhost;
         }),

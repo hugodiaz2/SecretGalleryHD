@@ -243,12 +243,13 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
       _importTotal = selected.length;
       _importCurrent = 0;
     });
+    var closingRoute = false;
     try {
       final result = await _media.importAssets(
           assets: selected,
           folderId: widget.folderId,
           onProgress: (current, total) {
-            if (mounted) {
+            if (mounted && !closingRoute) {
               setState(() {
                 _importCurrent = current;
                 _importTotal = total;
@@ -263,7 +264,6 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
         if (album != null) await _openAlbum(album);
         if (!mounted) return;
       }
-      setState(() => _importing = false);
       if (result.failed.isNotEmpty || result.publicRetained.isNotEmpty) {
         final messages = <String>[
           if (result.failed.isNotEmpty)
@@ -275,11 +275,16 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
           SnackBar(content: Text(messages.join(' '))),
         );
       }
-      if (mounted && result.completed.isNotEmpty) Navigator.pop(context, true);
+      if (mounted && result.completed.isNotEmpty) {
+        closingRoute = true;
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       _showError(e);
     } finally {
-      if (mounted) setState(() => _importing = false);
+      if (mounted && !closingRoute) {
+        setState(() => _importing = false);
+      }
     }
   }
 
@@ -339,33 +344,26 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_importing) {
-      return PopScope(
-          canPop: false,
-          child:
-              _ImportingOverlay(current: _importCurrent, total: _importTotal));
-    }
-
-    return WillPopScope(
-      onWillPop: () async {
-        if (_currentAlbum != null) {
-          setState(() {
-            _endSweep();
-            ++_loadGeneration;
-            _currentAlbum = null;
-            _assets = [];
-            _selectedIds.clear();
-            _assetMap.clear();
-          });
-          return false;
-        }
-        return true;
+    return PopScope(
+      canPop: !_importing && _currentAlbum == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _importing || _currentAlbum == null) return;
+        setState(() {
+          _endSweep();
+          ++_loadGeneration;
+          _currentAlbum = null;
+          _assets = [];
+          _selectedIds.clear();
+          _assetMap.clear();
+        });
       },
       child: Scaffold(
         backgroundColor: const Color(0xFF121212),
         appBar: AppBar(
           backgroundColor: const Color(0xFF1A1A1A),
-          leading: IconButton(
+          leading: _importing
+              ? null
+              : IconButton(
             icon: const Icon(Icons.arrow_back, color: Colors.white),
             onPressed: () {
               if (_currentAlbum != null) {
@@ -382,7 +380,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
               }
             },
           ),
-          title: Text(
+          title: _importing
+              ? null
+              : Text(
             _currentAlbum != null
                 ? (_selectedIds.isEmpty
                     ? _currentAlbum!.name
@@ -392,7 +392,9 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
                     : 'Selecciona álbum de videos'),
             style: GoogleFonts.poppins(color: Colors.white, fontSize: 15),
           ),
-          actions: [
+          actions: _importing
+              ? null
+              : [
             if (_currentAlbum != null)
               IconButton(
                 tooltip: _selectedIds.length == _assets.length
@@ -414,7 +416,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
               ),
           ],
           // Pestañas Fotos / Videos
-          bottom: _currentAlbum == null
+          bottom: !_importing && _currentAlbum == null
               ? TabBar(
                   controller: _tabController,
                   indicatorColor: Colors.blue,
@@ -435,7 +437,10 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
                 )
               : null,
         ),
-        body: _currentAlbum == null
+        body: _importing
+            ? ImportingOverlay(
+                current: _importCurrent, total: _importTotal)
+            : _currentAlbum == null
             ? TabBarView(
                 controller: _tabController,
                 children: [
@@ -634,7 +639,7 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
               ),
 
               // Overlay selección
-              if (isSelected) Container(color: Colors.blue.withOpacity(0.4)),
+              if (isSelected) Container(color: Colors.blue.withValues(alpha: 0.4)),
 
               // Duración del video
               if (isVideo)
@@ -694,17 +699,18 @@ class _GalleryPickerScreenState extends State<GalleryPickerScreen>
 }
 
 // ── Vista de carga al importar ───────────────────────────────
-class _ImportingOverlay extends StatefulWidget {
+class ImportingOverlay extends StatefulWidget {
   final int current;
   final int total;
 
-  const _ImportingOverlay({required this.current, required this.total});
+  const ImportingOverlay(
+      {super.key, required this.current, required this.total});
 
   @override
-  State<_ImportingOverlay> createState() => _ImportingOverlayState();
+  State<ImportingOverlay> createState() => _ImportingOverlayState();
 }
 
-class _ImportingOverlayState extends State<_ImportingOverlay>
+class _ImportingOverlayState extends State<ImportingOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulseController;
 
@@ -735,12 +741,25 @@ class _ImportingOverlayState extends State<_ImportingOverlay>
     final phrase = _phrases[widget.current % _phrases.length];
     final progress = widget.total == 0 ? null : widget.current / widget.total;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF121212),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
+    return ColoredBox(
+      color: const Color(0xFF121212),
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 40)
+                    .clamp(0.0, double.infinity)
+                    .toDouble(),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
             AnimatedBuilder(
               animation: _pulseController,
               builder: (_, child) {
@@ -753,13 +772,13 @@ class _ImportingOverlayState extends State<_ImportingOverlay>
                     color: const Color(0xFF12122A),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.blue.withOpacity(0.25 + 0.15 * v),
+                        color: Colors.blue.withValues(alpha: 0.25 + 0.15 * v),
                         blurRadius: 20 + 20 * v,
                         spreadRadius: 2 + 4 * v,
                       ),
                     ],
                     border: Border.all(
-                      color: Colors.blue.withOpacity(0.4),
+                      color: Colors.blue.withValues(alpha: 0.4),
                       width: 1.5,
                     ),
                   ),
@@ -799,7 +818,12 @@ class _ImportingOverlayState extends State<_ImportingOverlay>
                 style: GoogleFonts.poppins(color: Colors.white38, fontSize: 12),
               ),
             ),
-          ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

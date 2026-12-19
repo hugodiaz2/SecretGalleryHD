@@ -30,6 +30,10 @@ class MainActivity: FlutterFragmentActivity() {
                         } else {
                             val source = call.argument<String>("source")
                             val name = call.argument<String>("name")
+                            val creationDateMillis =
+                                call.argument<Long>("creationDateMillis")
+                            val relativePath =
+                                call.argument<String>("relativePath") ?: "DCIM/Secret"
                             if (source == null || name == null) {
                                 result.error("arguments", "Missing source or name", null)
                             } else {
@@ -38,8 +42,19 @@ class MainActivity: FlutterFragmentActivity() {
                                     try {
                                         val input = File(source).canonicalFile
                                         require(input.path.startsWith(cacheDir.canonicalPath + File.separator))
-                                        val dir = File(Environment.getExternalStoragePublicDirectory(
-                                            Environment.DIRECTORY_DCIM), "Secret")
+                                        val parts = relativePath
+                                            .replace('\\', '/')
+                                            .split('/')
+                                            .filter { it.isNotEmpty() }
+                                        require(parts.size >= 2 &&
+                                            parts[0] == "DCIM" &&
+                                            parts[1] == "Secret" &&
+                                            parts.none { it == "." || it == ".." })
+                                        val dcim = Environment.getExternalStoragePublicDirectory(
+                                            Environment.DIRECTORY_DCIM)
+                                        val dir = parts.drop(1).fold(dcim) { parent, part ->
+                                            File(parent, part)
+                                        }
                                         check(dir.isDirectory || dir.mkdirs())
                                         // One physical public copy. The scanner is the only registrar.
                                         val safeName = File(name).name
@@ -63,6 +78,9 @@ class MainActivity: FlutterFragmentActivity() {
                                         } else {
                                             destination = output
                                             input.copyTo(output, overwrite = false)
+                                        }
+                                        creationDateMillis?.let {
+                                            output.setLastModified(it)
                                         }
 
                                         val publishedPath = output.absolutePath

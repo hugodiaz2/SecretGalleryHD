@@ -31,26 +31,6 @@ class DBHelper implements TransferRepository {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 6) {
-      await db.execute('ALTER TABLE photos ADD COLUMN manual_order INTEGER');
-      await db.execute('ALTER TABLE folders ADD COLUMN manual_order INTEGER');
-      await db.execute('CREATE INDEX IF NOT EXISTS photos_folder ON photos(folder_id)');
-      await db.execute('CREATE INDEX IF NOT EXISTS folders_parent ON folders(parent_id)');
-    }
-    if (oldVersion < 5) {
-      await db.execute('ALTER TABLE trash ADD COLUMN photo_payload TEXT');
-    }
-    if (oldVersion < 4) {
-      await db.execute('ALTER TABLE trash ADD COLUMN folder_payload TEXT');
-    }
-    if (oldVersion < 3) {
-      await db.execute('ALTER TABLE photos ADD COLUMN source_asset_id TEXT');
-      await db.execute('ALTER TABLE photos ADD COLUMN source_digest TEXT');
-      await db.execute('ALTER TABLE photos ADD COLUMN exported_asset_id TEXT');
-      await db.execute('ALTER TABLE photos ADD COLUMN export_name TEXT');
-      await db.execute(
-          'CREATE INDEX photos_source ON photos(source_asset_id, source_digest)');
-    }
     if (oldVersion < 2) {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS intruders (
@@ -59,6 +39,28 @@ class DBHelper implements TransferRepository {
           captured_at INTEGER NOT NULL
         )
       ''');
+    }
+    if (oldVersion < 3) {
+      await db.execute('ALTER TABLE photos ADD COLUMN source_asset_id TEXT');
+      await db.execute('ALTER TABLE photos ADD COLUMN source_digest TEXT');
+      await db.execute('ALTER TABLE photos ADD COLUMN exported_asset_id TEXT');
+      await db.execute('ALTER TABLE photos ADD COLUMN export_name TEXT');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS photos_source ON photos(source_asset_id, source_digest)');
+    }
+    if (oldVersion < 4) {
+      await db.execute('ALTER TABLE trash ADD COLUMN folder_payload TEXT');
+    }
+    if (oldVersion < 5) {
+      await db.execute('ALTER TABLE trash ADD COLUMN photo_payload TEXT');
+    }
+    if (oldVersion < 6) {
+      await db.execute('ALTER TABLE photos ADD COLUMN manual_order INTEGER');
+      await db.execute('ALTER TABLE folders ADD COLUMN manual_order INTEGER');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS photos_folder ON photos(folder_id)');
+      await db.execute(
+          'CREATE INDEX IF NOT EXISTS folders_parent ON folders(parent_id)');
     }
   }
 

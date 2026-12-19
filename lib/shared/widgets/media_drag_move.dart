@@ -58,7 +58,9 @@ class _SelectedMediaDragState extends State<SelectedMediaDrag>
       if (!mounted ||
           scrollable == null ||
           !scrollable.mounted ||
-          pointer == null) return;
+          pointer == null) {
+        return;
+      }
       final box = scrollable.context.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) return;
       final y = box.globalToLocal(pointer).dy;

@@ -133,6 +133,7 @@ _switchTile(
 
                 // ── Orden ──
                 _sectionTitle('Ordenar por'),
+                _sortTile('manual', Icons.drag_indicator, 'Orden manual'),
                 _sortTile('newest', Icons.schedule, 'Más reciente primero'),
                 _sortTile('oldest', Icons.history, 'Más antiguo primero'),
                 _sortTile('az', Icons.sort_by_alpha, 'Nombre ascendente (A→Z)'),
@@ -156,19 +157,13 @@ _switchTile(
                       borderRadius: BorderRadius.circular(12)),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: () async {
-                  await PrefsService.instance.saveGridType(_viewType);
-                  await PrefsService.instance.saveSort(_sort);
-                  await PrefsService.instance.saveNarrowBorders(_narrowBorders);
-                  await PrefsService.instance.saveShowPhotoPreview(_showPhotoPreview);
-                  await PrefsService.instance.saveShowFolderPreview(_showFolderPreview);
-
+                onPressed: () {
                   widget.onViewChanged(_viewType);
                   widget.onSortChanged(_sort);
                   widget.onNarrowBordersChanged(_narrowBorders);
                   widget.onPhotoPreviewChanged(_showPhotoPreview);
                   widget.onFolderPreviewChanged(_showFolderPreview);
-                  if (context.mounted) Navigator.pop(context);
+                  Navigator.pop(context);
                 },
                 child: Text('Aplicar',
                     style: GoogleFonts.poppins(
@@ -205,7 +200,7 @@ _switchTile(
         height: 64,
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF1565C0).withOpacity(0.2)
+              ? const Color(0xFF1565C0).withValues(alpha: 0.2)
               : const Color(0xFF2A2A2A),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
@@ -263,7 +258,7 @@ _switchTile(
       trailing: Switch(
         value: value,
         onChanged: onChanged,
-        activeColor: const Color(0xFF1565C0),
+        activeThumbColor: const Color(0xFF1565C0),
       ),
     );
   }
@@ -276,7 +271,7 @@ _switchTile(
         width: 36, height: 36,
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF1565C0).withOpacity(0.15)
+              ? const Color(0xFF1565C0).withValues(alpha: 0.15)
               : const Color(0xFF2A2A2A),
           borderRadius: BorderRadius.circular(8),
           border: isSelected

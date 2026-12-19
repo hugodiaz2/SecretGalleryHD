@@ -113,7 +113,9 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) async {
     if (state != AppLifecycleState.paused ||
         LifecycleGuard.isSuppressed ||
-        !mounted) return;
+        !mounted) {
+      return;
+    }
     // Close every private route immediately, before any asynchronous preference read.
     if (_unlocked || _choosingMethod) {
       setState(() {
@@ -126,13 +128,15 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
     try {
       final method = await PrefsService.instance.getAuthMethod();
       final camouflage = await PrefsService.instance.getCamouflageMode();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _authMethod = method;
           _camouflageMode = camouflage;
         });
+      }
       if (Platform.isAndroid &&
-          await PrefsService.instance.getCloseOnMinimize()) {
+          await PrefsService.instance.getCloseOnMinimize() &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
         exit(0);
       }
     } catch (_) {
@@ -154,7 +158,7 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
       // Maximizar brillo
       final maxBrightness = await PrefsService.instance.getMaxBrightness();
       if (maxBrightness) {
-        await ScreenBrightness().setScreenBrightness(1.0);
+        await ScreenBrightness().setApplicationScreenBrightness(1.0);
       }
     } catch (e) {
       debugPrint('Error aplicando settings: $e');
@@ -186,11 +190,12 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
         _loading = false;
       });
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _startupFailed = true;
           _loading = false;
         });
+      }
     }
   }
 
@@ -205,8 +210,9 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
     await AttemptLimiter.instance.reset();
     final method = await PrefsService.instance.getAuthMethod();
     if (!mounted ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused)
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
       return;
+    }
     setState(() {
       _authMethod = method;
       _choosingMethod = false;
@@ -254,7 +260,7 @@ class _AppEntryState extends State<AppEntry> with WidgetsBindingObserver {
       ))));
     }
     final Widget child;
-    if (_unlocked || _choosingMethod) {
+    if (_unlocked) {
       child = const AlbumsScreen();
     } else if (_camouflageMode) {
       child = CalculatorScreen(onUnlocked: _goToGallery);

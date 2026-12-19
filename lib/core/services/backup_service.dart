@@ -58,7 +58,16 @@ class BackupService {
           backupFile: backupFile, password: password, onProgress: onProgress));
 
   static const _restoreJournalKey = 'sg_restore_rollback';
-  static const _journalStorage = FlutterSecureStorage();
+  static const _journalStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: false),
+  );
+
+  Future<void> _deleteDbSidecars(String dbPath) async {
+    for (final suffix in ['-wal', '-shm', '-journal']) {
+      final sidecar = File('$dbPath$suffix');
+      if (await sidecar.exists()) await sidecar.delete();
+    }
+  }
 
   Future<void> recoverInterruptedRestore() async {
     final encoded = await _journalStorage.read(key: _restoreJournalKey);
@@ -86,8 +95,9 @@ class BackupService {
       if (await vault.exists()) await vault.delete(recursive: true);
       await vault.create();
       await for (final entry in previousVault.list(followLinks: false)) {
-        if (entry is File)
+        if (entry is File) {
           await entry.copy(p.join(vault.path, p.basename(entry.path)));
+        }
       }
     }
     await _applySecrets(Map<String, dynamic>.from(journal['secrets'] as Map));
@@ -225,11 +235,13 @@ class BackupService {
           await openDatabase(stagedDb.path, singleInstance: false);
       try {
         final version = await candidate.getVersion();
-        if (version < 1 || version > 6)
+        if (version < 1 || version > 6) {
           throw const FormatException('Versión de respaldo no compatible');
+        }
         final check = await candidate.rawQuery('PRAGMA quick_check');
-        if (check.length != 1 || check.first.values.first != 'ok')
+        if (check.length != 1 || check.first.values.first != 'ok') {
           throw const FormatException('Base de datos dañada');
+        }
         await candidate.transaction((txn) async {
           for (final table in ['photos', 'trash', 'intruders', 'folders']) {
             final rows = await txn.query(table);
@@ -248,9 +260,10 @@ class BackupService {
                 final data = jsonDecode(payload) as Map<String, dynamic>;
                 void remap(Map<String, dynamic> record, String key) {
                   final old = record[key] as String?;
-                  if (old != null && old.isNotEmpty)
+                  if (old != null && old.isNotEmpty) {
                     record[key] =
                         relocateBackupPath(old, currentVault.path, available);
+                  }
                 }
 
                 if (field == 'photo_payload') {
@@ -265,9 +278,10 @@ class BackupService {
                 }
                 changes[field] = jsonEncode(data);
               }
-              if (changes.isNotEmpty)
+              if (changes.isNotEmpty) {
                 await txn.update(table, changes,
                     where: 'id = ?', whereArgs: [row['id']]);
+              }
             }
           }
         });
@@ -301,6 +315,7 @@ class BackupService {
           await File(dbPath).rename(oldDb.path);
           movedDb = true;
         }
+        await _deleteDbSidecars(dbPath);
         await currentVault.rename(oldVault.path);
         movedVault = true;
         await stagedVault.rename(currentVault.path);
@@ -315,9 +330,11 @@ class BackupService {
         await DBHelper.instance.closeAndReset();
         try {
           if (installedDb) await deleteDatabase(dbPath);
+          await _deleteDbSidecars(dbPath);
           if (movedDb) await oldDb.rename(dbPath);
-          if (installedVault)
+          if (installedVault) {
             await Directory(currentVault.path).delete(recursive: true);
+          }
           if (movedVault) await oldVault.rename(currentVault.path);
           await _applySecrets(oldSecrets);
           await _journalStorage.delete(key: _restoreJournalKey);
@@ -337,8 +354,9 @@ class BackupService {
       }
       onProgress?.call('Listo');
     } finally {
-      if (!keepRecovery && await stage.exists())
+      if (!keepRecovery && await stage.exists()) {
         await stage.delete(recursive: true);
+      }
     }
   }
 
@@ -398,8 +416,9 @@ Map<String, dynamic> _extractBackup(
     for (final entry in archive.files) {
       if (!entry.isFile) continue;
       validateBackupEntryName(entry.name);
-      if (!seen.add(entry.name))
+      if (!seen.add(entry.name)) {
         throw const FormatException('Entradas duplicadas en el respaldo');
+      }
     }
     final secretsEntry = archive.findFile('secrets.enc');
     if (secretsEntry == null ||
@@ -414,7 +433,9 @@ Map<String, dynamic> _extractBackup(
     for (final entry in archive.files) {
       if (!entry.isFile ||
           entry.name == 'secrets.enc' ||
-          entry.name == 'meta.json') continue;
+          entry.name == 'meta.json') {
+        continue;
+      }
       final output = OutputFileStream(p.join(job.stage, entry.name));
       try {
         entry.writeContent(output);

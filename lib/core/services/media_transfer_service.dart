@@ -26,7 +26,8 @@ abstract class TransferGallery {
   Future<File?> original(AssetEntity asset);
   Future<AssetEntity?> find(String id);
   Future<AssetEntity?> findByName(String name);
-  Future<AssetEntity> publish(File source, String name, bool video);
+  Future<AssetEntity> publish(File source, String name, bool video,
+      {DateTime? creationDate, String? relativePath});
   Future<List<String>> delete(List<String> ids);
 }
 
@@ -106,7 +107,9 @@ class MediaTransferService {
       Future<void> Function(Map<String, dynamic>) action) async {
     final running = <Future<void>>{};
     for (final photo in photos) {
-      if (_isVideoName(photo['original_name'] as String? ?? '')) {
+      final folderUnlock = publicRelativePath(photo) != 'DCIM/Secret';
+      if (_isVideoName(photo['original_name'] as String? ?? '') ||
+          folderUnlock) {
         await Future.wait(running);
         await action(photo);
       } else {
@@ -130,6 +133,16 @@ class MediaTransferService {
         '.3gp',
         '.flv',
       ].contains(p.extension(name).toLowerCase());
+
+  static DateTime publicCreationDate(Map<String, dynamic> photo) {
+    final added = (photo['date_added'] as num?)?.toInt() ??
+        DateTime.now().millisecondsSinceEpoch;
+    final order = (photo['manual_order'] as num?)?.toInt() ?? 0;
+    return DateTime.fromMillisecondsSinceEpoch(max(0, added - order * 1000));
+  }
+
+  static String publicRelativePath(Map<String, dynamic> photo) =>
+      photo['public_relative_path'] as String? ?? 'DCIM/Secret';
 
   static List<AssetEntity> uniqueAssets(Iterable<AssetEntity> assets) {
     final seen = <String>{};
@@ -257,6 +270,11 @@ class MediaTransferService {
             // Ignore stale requests after a preceding queued export finished.
             final photo = await repository.photoForTransfer(id);
             if (photo == null) return;
+            final requestedRelativePath =
+                requested['public_relative_path'] as String?;
+            if (requestedRelativePath != null) {
+              photo['public_relative_path'] = requestedRelativePath;
+            }
             final path = photo['encrypted_path'] as String;
             String? digest;
             final previousId = photo['exported_asset_id'] as String? ??
@@ -271,8 +289,9 @@ class MediaTransferService {
             } else {
               var originalName =
                   p.basename(photo['original_name'] as String? ?? 'photo.jpg');
-              if (originalName.isEmpty || originalName == '.')
+              if (originalName.isEmpty || originalName == '.') {
                 originalName = 'photo.jpg';
+              }
               final random = Random.secure();
               final token = List.generate(16, (_) => random.nextInt(256))
                   .map((b) => b.toRadixString(16).padLeft(2, '0'))
@@ -309,7 +328,9 @@ class MediaTransferService {
                       '.webm',
                       '.3gp',
                       '.flv'
-                    ].contains(ext));
+                    ].contains(ext),
+                    creationDate: publicCreationDate(photo),
+                    relativePath: publicRelativePath(photo));
               }
               _uncommittedExports[id] = published.id;
             }

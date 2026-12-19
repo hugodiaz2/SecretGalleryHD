@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/core/services/gallery_order.dart';
+import 'package:secret_gallery/core/services/gallery_order.dart';
 
 void main() {
   test(
@@ -59,6 +59,29 @@ void main() {
     expect(result.map(galleryItemKey).toSet().length, 10000);
     expect(result.take(3).map(galleryItemKey),
         ['photo:9998', 'photo:9999', 'photo:0']);
+  });
+
+  test('folder unlock paths preserve selected roots and subfolders', () {
+    final paths = publicFolderRelativePaths([
+      {'id': 1, 'name': 'Angel', 'parent_id': null},
+      {'id': 2, 'name': 'Sub/Uno', 'parent_id': 1},
+      {'id': 3, 'name': 'Hugo', 'parent_id': null},
+    ], [
+      1,
+      3
+    ]);
+    expect(paths[1], 'DCIM/Secret/Angel');
+    expect(paths[2], 'DCIM/Secret/Angel/Sub_Uno');
+    expect(paths[3], 'DCIM/Secret/Hugo');
+
+    final combined = publicFolderRelativePaths([
+      {'id': 1, 'name': 'Angel', 'parent_id': null},
+      {'id': 2, 'name': 'Sub', 'parent_id': 1},
+    ], [
+      1,
+      2
+    ]);
+    expect(combined[2], 'DCIM/Secret/Angel/Sub');
   });
   test(
       'Folder moves reject self, descendants, missing targets and corrupt cycles',

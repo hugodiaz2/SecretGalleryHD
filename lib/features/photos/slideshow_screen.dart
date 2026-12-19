@@ -387,7 +387,7 @@ class _SlideshowScreenState extends State<SlideshowScreen>
   Widget _pill({required Widget child, EdgeInsets? padding}) => Container(
         padding: padding,
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.55),
+          color: Colors.black.withValues(alpha: 0.55),
           borderRadius: BorderRadius.circular(28),
         ),
         child: child,

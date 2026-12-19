@@ -29,6 +29,7 @@ class _PasswordScreenState extends State<PasswordScreen>
 
   bool _obscure = true;
   bool _error = false;
+  bool _checking = false;
   String? _errorText;
   int _failedAttempts = 0;
 
@@ -77,50 +78,55 @@ class _PasswordScreenState extends State<PasswordScreen>
   }
 
   Future<void> _submit() async {
+    if (_checking) return;
     final password = _pwCtrl.text;
     if (password.isEmpty) return;
-
-    if (widget.mode == PasswordMode.unlock) {
-      final left = await AttemptLimiter.instance.remaining();
-      if (!mounted) return;
-      if (left > Duration.zero) {
-        _pwCtrl.clear();
-        await _shakeError(
-            'Demasiados intentos. Espera ${AttemptLimiter.format(left)}');
+    _checking = true;
+    try {
+      if (widget.mode == PasswordMode.unlock) {
+        final left = await AttemptLimiter.instance.remaining();
+        if (!mounted) return;
+        if (left > Duration.zero) {
+          _pwCtrl.clear();
+          await _shakeError(
+              'Demasiados intentos. Espera ${AttemptLimiter.format(left)}');
+          return;
+        }
+        final ok = await _passwordService.validatePassword(password);
+        if (ok) {
+          await AttemptLimiter.instance.reset();
+          HapticFeedback.heavyImpact();
+          if (mounted) widget.onSuccess();
+        } else {
+          _failedAttempts++;
+          if (_failedAttempts >= 3 && _failedAttempts % 3 == 0) {
+            _triggerIntruderCapture();
+          }
+          final wait = await AttemptLimiter.instance.recordFailure();
+          if (!mounted) return;
+          _pwCtrl.clear();
+          await _shakeError(wait > Duration.zero
+              ? 'Contraseña incorrecta. Espera ${AttemptLimiter.format(wait)}'
+              : 'Contraseña incorrecta');
+        }
         return;
       }
-      final ok = await _passwordService.validatePassword(password);
-      if (ok) {
-        await AttemptLimiter.instance.reset();
-        HapticFeedback.heavyImpact();
-        if (mounted) widget.onSuccess();
-      } else {
-        _failedAttempts++;
-        if (_failedAttempts >= 3 && _failedAttempts % 3 == 0) {
-          _triggerIntruderCapture();
-        }
-        final wait = await AttemptLimiter.instance.recordFailure();
-        if (!mounted) return;
-        _pwCtrl.clear();
-        await _shakeError(wait > Duration.zero
-            ? 'Contraseña incorrecta. Espera ${AttemptLimiter.format(wait)}'
-            : 'Contraseña incorrecta');
-      }
-      return;
-    }
 
-    // Modo setup
-    if (password.length < 4) {
-      await _shakeError('Mínimo 4 caracteres');
-      return;
+      // Modo setup
+      if (password.length < 4) {
+        await _shakeError('Mínimo 4 caracteres');
+        return;
+      }
+      if (password != _confirmCtrl.text) {
+        await _shakeError('Las contraseñas no coinciden');
+        return;
+      }
+      await _passwordService.savePassword(password);
+      HapticFeedback.heavyImpact();
+      if (mounted) widget.onSuccess();
+    } finally {
+      _checking = false;
     }
-    if (password != _confirmCtrl.text) {
-      await _shakeError('Las contraseñas no coinciden');
-      return;
-    }
-    await _passwordService.savePassword(password);
-    HapticFeedback.heavyImpact();
-    if (mounted) widget.onSuccess();
   }
 
   @override
@@ -267,16 +273,16 @@ class _PasswordScreenState extends State<PasswordScreen>
         hintText: hint,
         hintStyle: GoogleFonts.poppins(color: Colors.white24, fontSize: 14),
         filled: true,
-        fillColor: Colors.white.withOpacity(0.05),
+        fillColor: Colors.white.withValues(alpha: 0.05),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.08)),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.08)),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),

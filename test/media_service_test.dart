@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -100,7 +101,12 @@ class FakeGallery implements TransferGallery {
   bool failAfterPublish = false;
   bool corruptPublish = false;
   int publishes = 0;
+  int activePublishes = 0;
+  int maxActivePublishes = 0;
+  Duration publishDelay = Duration.zero;
   bool? lastVideo;
+  DateTime? lastCreationDate;
+  String? lastRelativePath;
   Future<void> Function(List<String>)? beforeDelete;
   @override
   Future<bool> requestAccess() async => permitted;
@@ -117,21 +123,33 @@ class FakeGallery implements TransferGallery {
   }
 
   @override
-  Future<AssetEntity> publish(File source, String name, bool video) async {
+  Future<AssetEntity> publish(File source, String name, bool video,
+      {DateTime? creationDate, String? relativePath}) async {
     if (failPublish) throw StateError('publish failed');
     // Export input must be private staging, never a second public DCIM file.
     expect(source.parent.path, contains('sg_export_'));
     final id = 'export_${publishes++}';
     lastVideo = video;
-    final output = File('${root.path}/$id');
-    await output
-        .writeAsBytes(corruptPublish ? [0] : await source.readAsBytes());
-    files[id] = output;
-    final created = assets[id] = asset(id, title: name, type: video ? 2 : 1);
-    if (failAfterPublish) {
-      throw StateError('Interrupted after public insertion');
+    lastCreationDate = creationDate;
+    lastRelativePath = relativePath;
+    activePublishes++;
+    maxActivePublishes = math.max(maxActivePublishes, activePublishes);
+    try {
+      if (publishDelay != Duration.zero) {
+        await Future<void>.delayed(publishDelay);
+      }
+      final output = File('${root.path}/$id');
+      await output
+          .writeAsBytes(corruptPublish ? [0] : await source.readAsBytes());
+      files[id] = output;
+      final created = assets[id] = asset(id, title: name, type: video ? 2 : 1);
+      if (failAfterPublish) {
+        throw StateError('Interrupted after public insertion');
+      }
+      return created;
+    } finally {
+      activePublishes--;
     }
-    return created;
   }
 
   @override
@@ -218,6 +236,41 @@ void main() {
         MediaTransferService.uniqueAssets([asset('1'), asset('1'), asset('2')])
             .map((a) => a.id),
         ['1', '2']);
+  });
+
+  test('public creation dates preserve private manual order', () {
+    final added = DateTime(2025, 1, 1).millisecondsSinceEpoch;
+    expect(
+      MediaTransferService.publicCreationDate(
+          {'date_added': added, 'manual_order': 0}),
+      DateTime.fromMillisecondsSinceEpoch(added),
+    );
+    expect(
+      MediaTransferService.publicCreationDate(
+          {'date_added': added, 'manual_order': 3}),
+      DateTime.fromMillisecondsSinceEpoch(added - 3000),
+    );
+  });
+
+  test('public relative paths preserve folder unlock mode', () {
+    expect(
+      MediaTransferService.publicRelativePath(
+          {'public_relative_path': 'DCIM/Secret/Angel/Sub'}),
+      'DCIM/Secret/Angel/Sub',
+    );
+    expect(MediaTransferService.publicRelativePath({}), 'DCIM/Secret');
+  });
+
+  test('folder unlock serializes publications for the same relative path',
+      () async {
+    final first = await gallery.add('1', [1, 2, 3]);
+    final second = await gallery.add('2', [4, 5, 6]);
+    await hide([first, second]);
+    gallery.publishDelay = const Duration(milliseconds: 20);
+    final photos = repository.rows.values.toList()
+      ..forEach((photo) => photo['public_relative_path'] = 'DCIM/Secret/Angel');
+    await service.unlockPhotos(photos, keepInVault: true);
+    expect(gallery.maxActivePublishes, 1);
   });
 
   test('duplicate selections and concurrent imports create one private copy',
@@ -314,11 +367,17 @@ void main() {
       await gallery.add('1', [1, 2, 3])
     ]);
     final photo = repository.rows.values.single;
+    photo['date_added'] = DateTime(2025, 1, 1).millisecondsSinceEpoch;
+    photo['manual_order'] = 2;
+    photo['public_relative_path'] = 'DCIM/Secret/Angel/Sub';
     final privatePath = photo['encrypted_path'] as String;
     final first = await service.unlockPhotos([photo], keepInVault: true);
     expect(first.failed, isEmpty);
     expect(first.completed, hasLength(1));
     expect(gallery.assets, hasLength(1));
+    expect(gallery.lastCreationDate,
+        MediaTransferService.publicCreationDate(photo));
+    expect(gallery.lastRelativePath, 'DCIM/Secret/Angel/Sub');
     expect(repository.rows, hasLength(1));
     expect(repository.rows.values.single['exported_asset_id'], isNull);
     expect(await File(privatePath).readAsBytes(), [1, 2, 3]);

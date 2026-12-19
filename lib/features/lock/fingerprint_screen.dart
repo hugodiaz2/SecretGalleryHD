@@ -133,16 +133,16 @@ class _FingerprintScreenState extends State<FingerprintScreen>
                       height: 120,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: accent.withOpacity(0.08),
+                        color: accent.withValues(alpha: 0.08),
                         boxShadow: [
                           BoxShadow(
-                            color: accent.withOpacity(0.25 * v),
+                            color: accent.withValues(alpha: 0.25 * v),
                             blurRadius: 30 * v,
                             spreadRadius: 6 * v,
                           ),
                         ],
                         border: Border.all(
-                          color: accent.withOpacity(0.4),
+                          color: accent.withValues(alpha: 0.4),
                           width: 1.5,
                         ),
                       ),

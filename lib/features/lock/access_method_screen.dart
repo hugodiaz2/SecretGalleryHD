@@ -177,13 +177,14 @@ class _AccessMethodScreenState extends State<AccessMethodScreen> {
     }
   }
 
-  void _showChangePinDialog() {
+  Future<void> _showChangePinDialog() async {
     final currentCtrl = TextEditingController();
     final newCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
     String? error;
 
-    showDialog(
+    try {
+      await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
@@ -198,7 +199,7 @@ class _AccessMethodScreenState extends State<AccessMethodScreen> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.redAccent.withOpacity(0.1),
+                    color: Colors.redAccent.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: Colors.redAccent, width: 1),
                   ),
@@ -227,9 +228,10 @@ class _AccessMethodScreenState extends State<AccessMethodScreen> {
                 final newPin = newCtrl.text.trim();
                 final confirm = confirmCtrl.text.trim();
 
-                if (current.length != 4 ||
-                    newPin.length != 4 ||
-                    confirm.length != 4) {
+                final digitPin = RegExp(r'^\d{4}$');
+                if (!digitPin.hasMatch(current) ||
+                    !digitPin.hasMatch(newPin) ||
+                    !digitPin.hasMatch(confirm)) {
                   setDialogState(() =>
                       error = 'Todos los PINs deben tener 4 dígitos');
                   return;
@@ -265,15 +267,21 @@ class _AccessMethodScreenState extends State<AccessMethodScreen> {
         ),
       ),
     );
+    } finally {
+      currentCtrl.dispose();
+      newCtrl.dispose();
+      confirmCtrl.dispose();
+    }
   }
 
-  void _showChangePasswordDialog() {
+  Future<void> _showChangePasswordDialog() async {
     final currentCtrl = TextEditingController();
     final newCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
     String? error;
 
-    showDialog(
+    try {
+      await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
@@ -288,7 +296,7 @@ class _AccessMethodScreenState extends State<AccessMethodScreen> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.redAccent.withOpacity(0.1),
+                    color: Colors.redAccent.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: Colors.redAccent, width: 1),
                   ),
@@ -353,6 +361,11 @@ class _AccessMethodScreenState extends State<AccessMethodScreen> {
         ),
       ),
     );
+    } finally {
+      currentCtrl.dispose();
+      newCtrl.dispose();
+      confirmCtrl.dispose();
+    }
   }
 
   Widget _dialogField(String label, TextEditingController ctrl,
@@ -505,7 +518,7 @@ class _AccessMethodScreenState extends State<AccessMethodScreen> {
               height: 42,
               decoration: BoxDecoration(
                 color: isSelected
-                    ? accent.withOpacity(0.15)
+                    ? accent.withValues(alpha: 0.15)
                     : context.colors.surfaceHigh,
                 borderRadius: BorderRadius.circular(12),
               ),

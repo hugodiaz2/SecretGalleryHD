@@ -189,16 +189,15 @@ class _TrashScreenState extends State<TrashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        if (_selecting) {
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selecting) {
           setState(() {
             _selecting = false;
             _selectedIds.clear();
           });
-          return false;
         }
-        return true;
       },
       child: Scaffold(
         backgroundColor: context.colors.bg,
@@ -311,7 +310,8 @@ class _TrashScreenState extends State<TrashScreen> {
                         final item = _items[i];
                         final id = item['id'] as int;
                         final isSelected = _selectedIds.contains(id);
-                        final isVideo = _isVideo(item['original_name']);
+                        final isVideo = item['type'] != 'folder' &&
+                            _isVideo(item['original_name']);
 
                         return GestureDetector(
                           onTap: () {
@@ -339,7 +339,8 @@ class _TrashScreenState extends State<TrashScreen> {
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              _TrashThumb(item: item),
+                              _TrashThumb(
+                                  key: ValueKey('trash-$id'), item: item),
                               if (isVideo)
                                 Center(
                                   child: Icon(
@@ -353,7 +354,7 @@ class _TrashScreenState extends State<TrashScreen> {
                                     color: Theme.of(context)
                                         .colorScheme
                                         .primary
-                                        .withOpacity(0.4)),
+                                        .withValues(alpha: 0.4)),
                               if (isSelected)
                                 Positioned(
                                   top: 4,
@@ -383,7 +384,7 @@ class _TrashScreenState extends State<TrashScreen> {
                                     _formatDate(item['deleted_at'] as int),
                                     style: TextStyle(
                                         color: context.colors.textPrimary
-                                            .withOpacity(0.54),
+                                            .withValues(alpha: 0.54),
                                         fontSize: 8),
                                     textAlign: TextAlign.center,
                                   ),
@@ -422,7 +423,7 @@ class _TrashScreenState extends State<TrashScreen> {
             Text(
               item['original_name'] ?? 'Archivo',
               style: GoogleFonts.poppins(
-                  color: context.colors.textPrimary.withOpacity(0.54),
+                  color: context.colors.textPrimary.withValues(alpha: 0.54),
                   fontSize: 12),
             ),
             const SizedBox(height: 8),
@@ -441,7 +442,10 @@ class _TrashScreenState extends State<TrashScreen> {
                     SnackBar(
                       backgroundColor:
                           Theme.of(context).extension<AppColors>()!.surface,
-                      content: Text('Archivo restaurado',
+                      content: Text(
+                          item['type'] == 'folder'
+                              ? 'Carpeta restaurada'
+                              : 'Archivo restaurado',
                           style: GoogleFonts.poppins(
                               color: context.colors.textPrimary)),
                     ),
@@ -477,7 +481,7 @@ class _TrashScreenState extends State<TrashScreen> {
 // ── Miniatura en papelera ────────────────────────────────────
 class _TrashThumb extends StatefulWidget {
   final Map<String, dynamic> item;
-  const _TrashThumb({required this.item});
+  const _TrashThumb({super.key, required this.item});
 
   @override
   State<_TrashThumb> createState() => _TrashThumbState();
@@ -485,15 +489,31 @@ class _TrashThumb extends StatefulWidget {
 
 class _TrashThumbState extends State<_TrashThumb> {
   Uint8List? _bytes;
+  int _version = 0;
 
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_TrashThumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item['encrypted_path'] != widget.item['encrypted_path'] ||
+        oldWidget.item['type'] != widget.item['type']) {
+      _load();
+    }
+  }
+
+  void _load() {
+    final version = ++_version;
+    _bytes = null;
     if (widget.item['type'] == 'folder') return;
     MediaService.instance
         .getPhotoThumbnail(widget.item['encrypted_path'])
         .then((b) {
-      if (mounted) setState(() => _bytes = b);
+      if (mounted && version == _version) setState(() => _bytes = b);
     });
   }
 

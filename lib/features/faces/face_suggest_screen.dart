@@ -95,7 +95,9 @@ class _FaceSuggestScreenState extends State<FaceSuggestScreen> {
         _running = false;
       });
     } finally {
-      WakelockPlus.disable();
+      PrefsService.instance.getKeepScreenOn().then((keepOn) {
+        if (!keepOn) WakelockPlus.disable();
+      });
     }
   }
 
@@ -483,8 +485,8 @@ class _FaceSuggestScreenState extends State<FaceSuggestScreen> {
                             const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
                           color: match.uncertain
-                              ? Colors.orange.shade800.withOpacity(0.85)
-                              : Colors.black.withOpacity(0.6),
+                              ? Colors.orange.shade800.withValues(alpha: 0.85)
+                              : Colors.black.withValues(alpha: 0.6),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(

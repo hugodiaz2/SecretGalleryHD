@@ -217,16 +217,14 @@ class FaceSuggester {
           .add(r['encrypted_path'] as String);
     }
     final profiles = <FaceProfile>[];
+    final facesByFolder = <int, List<StoredFace>>{};
     for (final entry in byFolder.entries) {
       final faces = await store.facesFor(entry.value);
+      facesByFolder[entry.key] = faces;
       final profile = buildProfile(entry.key, selectProfileEmbeddings(faces));
       if (profile != null) profiles.add(profile);
     }
     final thresholds = {for (final p in profiles) p.folderId: p.threshold};
-    final facesByFolder = <int, List<StoredFace>>{};
-    for (final entry in byFolder.entries) {
-      facesByFolder[entry.key] = await store.facesFor(entry.value);
-    }
 
     // 3) Primera pasada: coincidencias claras.
     final counts = await store.faceCounts(homePaths);

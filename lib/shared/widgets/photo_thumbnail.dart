@@ -42,8 +42,8 @@ class _PhotoThumbnailState extends State<PhotoThumbnail> {
 
   bool get _isVideo {
     final name = (widget.photo['original_name'] ?? '') as String;
-    final ext = name.split('.').last.toLowerCase();
-    return ['mp4', 'mov', 'avi', 'mkv', 'webm', '3gp', 'flv'].contains(ext);
+    final path = widget.photo['encrypted_path']?.toString() ?? '';
+    return MediaService.isVideoPath(name) || MediaService.isVideoPath(path);
   }
 
   @override
@@ -200,7 +200,7 @@ class _PhotoThumbnailState extends State<PhotoThumbnail> {
                     height: 32,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.black.withOpacity(0.55),
+                      color: Colors.black.withValues(alpha: 0.55),
                       border: Border.all(color: Colors.white60, width: 1.5),
                     ),
                     child: const Icon(
@@ -211,7 +211,7 @@ class _PhotoThumbnailState extends State<PhotoThumbnail> {
                   ),
                 ),
               if (widget.isSelected)
-                Container(color: Colors.blue.withOpacity(0.45)),
+                Container(color: Colors.blue.withValues(alpha: 0.45)),
               if (widget.isSelected)
                 Positioned(
                   top: 4,

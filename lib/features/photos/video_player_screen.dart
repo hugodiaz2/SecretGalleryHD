@@ -178,13 +178,26 @@ class _VideoPageState extends State<_VideoPage> {
     VideoPlayerController? controller;
     try {
       directory = await (await getTemporaryDirectory()).createTemp('sg_play_');
+      if (stale()) {
+        try {
+          if (await directory.exists()) await directory.delete(recursive: true);
+        } catch (_) {}
+        return;
+      }
       _playbackDirectory = directory;
       final fileName =
           p.basename(widget.video['original_name'] as String? ?? 'video.mp4');
       final tempFile = File(p.join(directory.path, fileName));
       await MediaService.instance.preparePrivateVideo(
           widget.video['encrypted_path'] as String, tempFile.path);
-      if (stale()) return;
+      if (stale()) {
+        if (_playbackDirectory != directory) {
+          try {
+            if (await directory.exists()) await directory.delete(recursive: true);
+          } catch (_) {}
+        }
+        return;
+      }
       _tempFile = tempFile;
       controller = VideoPlayerController.file(tempFile);
       await controller.initialize();
@@ -330,7 +343,7 @@ class _VideoPageState extends State<_VideoPage> {
 
   Widget _circle(Widget child) => Container(
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.55),
+          color: Colors.black.withValues(alpha: 0.55),
           shape: BoxShape.circle,
         ),
         child: child,
@@ -369,7 +382,7 @@ class _VideoPageState extends State<_VideoPage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.55),
+                      color: Colors.black.withValues(alpha: 0.55),
                       borderRadius: BorderRadius.circular(28),
                     ),
                     child: Text(widget.counter!,
@@ -398,7 +411,7 @@ class _VideoPageState extends State<_VideoPage> {
               height: 72,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.black.withOpacity(0.55),
+                color: Colors.black.withValues(alpha: 0.55),
               ),
               child: Icon(
                 _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
@@ -433,7 +446,7 @@ class _VideoPageState extends State<_VideoPage> {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.55),
+            color: Colors.black.withValues(alpha: 0.55),
             borderRadius: BorderRadius.circular(28),
           ),
           child: Row(

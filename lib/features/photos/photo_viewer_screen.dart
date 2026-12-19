@@ -40,14 +40,16 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
       List<Map<String, dynamic>>.of(widget.photos);
   late final Object? _initialId = widget.photos.isEmpty
       ? null
-      : widget.photos[widget.initialIndex]['id'];
+      : widget.photos[widget.initialIndex.clamp(0, widget.photos.length - 1)]['id'];
   bool _autoOpenDone = false;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
-    _pageController = PageController(initialPage: widget.initialIndex);
+    _currentIndex = widget.photos.isEmpty
+        ? 0
+        : widget.initialIndex.clamp(0, widget.photos.length - 1);
+    _pageController = PageController(initialPage: _currentIndex);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
@@ -124,6 +126,18 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_photos.isEmpty) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          iconTheme: const IconThemeData(color: Colors.white),
+        ),
+        body: const Center(
+          child: Icon(Icons.broken_image, color: Colors.white24, size: 64),
+        ),
+      );
+    }
     final currentPhoto = _photos[_currentIndex];
     final currentIsVideo = _isVideo(currentPhoto);
 
@@ -189,7 +203,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
   Widget _pill({required Widget child, EdgeInsets? padding}) => Container(
         padding: padding,
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.55),
+          color: Colors.black.withValues(alpha: 0.55),
           borderRadius: BorderRadius.circular(28),
         ),
         child: child,
@@ -239,24 +253,29 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
         child: _pill(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _barAction(Icons.slideshow_rounded, 'Presentación',
-                  _startSlideshow),
-              _barAction(Icons.share_outlined, 'Compartir',
-                  () => _sharePhoto(photo)),
-              _barAction(Icons.drive_file_move_outline, 'Mover',
-                  () => _movePhoto(photo)),
-              _barAction(Icons.lock_open_outlined, 'Desbloquear',
-                  () => _unlockPhoto(photo)),
-              _barAction(
-                  Icons.delete_outline, 'Eliminar', () => _deletePhoto(photo)),
-              _barAction(
-                  Icons.info_outline, 'Información', () => _showInfo(photo)),
+              Expanded(
+                  child: _barAction(Icons.slideshow_rounded, 'Presentación',
+                      _startSlideshow)),
+              Expanded(
+                  child: _barAction(Icons.share_outlined, 'Compartir',
+                      () => _sharePhoto(photo))),
+              Expanded(
+                  child: _barAction(Icons.drive_file_move_outline, 'Mover',
+                      () => _movePhoto(photo))),
+              Expanded(
+                  child: _barAction(Icons.lock_open_outlined, 'Desbloquear',
+                      () => _unlockPhoto(photo))),
+              Expanded(
+                  child: _barAction(Icons.delete_outline, 'Eliminar',
+                      () => _deletePhoto(photo))),
+              Expanded(
+                  child: _barAction(Icons.info_outline, 'Información',
+                      () => _showInfo(photo))),
             ],
           ),
         ),
@@ -521,7 +540,7 @@ class _VideoThumbPageState extends State<_VideoThumbPage> {
                     ),
 
           // Overlay oscuro
-          Container(color: Colors.black.withOpacity(0.25)),
+          Container(color: Colors.black.withValues(alpha: 0.25)),
 
           // Botón play central
           Center(
@@ -530,7 +549,7 @@ class _VideoThumbPageState extends State<_VideoThumbPage> {
               height: 80,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.black.withOpacity(0.6),
+                color: Colors.black.withValues(alpha: 0.6),
                 border: Border.all(color: Colors.white70, width: 2),
               ),
               child: const Icon(
@@ -598,16 +617,22 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
       return;
     }
 
+    ui.Codec? codec;
+    ui.Image? image;
     try {
-      final codec = await ui.instantiateImageCodec(bytes);
+      codec = await ui.instantiateImageCodec(bytes);
       final frame = await codec.getNextFrame();
-      final width = frame.image.width;
-      final height = frame.image.height;
+      image = frame.image;
+      final width = image.width;
+      final height = image.height;
       if (width > 0 && height > 0) {
         _aspectRatio = width / height;
       }
     } catch (_) {
       _aspectRatio = 1.0;
+    } finally {
+      image?.dispose();
+      codec?.dispose();
     }
 
     if (mounted) {

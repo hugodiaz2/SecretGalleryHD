@@ -85,7 +85,8 @@ class _BackupScreenState extends State<BackupScreen> {
 
     final result = await LifecycleGuard.run(
         () => FilePicker.platform.pickFiles(type: FileType.any));
-    final path = result?.files.single.path;
+    final path =
+        result != null && result.files.isNotEmpty ? result.files.first.path : null;
     if (path == null || !mounted) return;
 
     final password = await _askBackupPassword(confirm: false);
@@ -152,7 +153,8 @@ class _BackupScreenState extends State<BackupScreen> {
     final confirmCtrl = TextEditingController();
     String? error;
 
-    return showDialog<String>(
+    try {
+      return await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
@@ -250,6 +252,10 @@ class _BackupScreenState extends State<BackupScreen> {
         ),
       ),
     );
+    } finally {
+      ctrl.dispose();
+      confirmCtrl.dispose();
+    }
   }
 
   void _showError(String message) {
@@ -316,11 +322,11 @@ class _BackupScreenState extends State<BackupScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                   color:
-                      Theme.of(context).colorScheme.primary.withOpacity(0.3)),
+                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
             ),
             child: Row(
               children: [
@@ -375,7 +381,7 @@ class _BackupScreenState extends State<BackupScreen> {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: iconColor.withOpacity(0.15),
+          color: iconColor.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(icon, color: iconColor, size: 22),

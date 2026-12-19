@@ -260,10 +260,10 @@ class _TutorialIllustration extends StatelessWidget {
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(36),
-        border: Border.all(color: accent.withOpacity(0.35), width: 1.5),
+        border: Border.all(color: accent.withValues(alpha: 0.35), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: accent.withOpacity(0.18),
+            color: accent.withValues(alpha: 0.18),
             blurRadius: 28,
             spreadRadius: 2,
           ),
@@ -285,13 +285,13 @@ class _TutorialIllustration extends StatelessWidget {
               duration: Duration(milliseconds: 380 + index * 35),
               decoration: BoxDecoration(
                 color: page == 1 && index % 3 != 1
-                    ? accent.withOpacity(0.25)
-                    : accent.withOpacity(0.10),
+                    ? accent.withValues(alpha: 0.25)
+                    : accent.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: page == 1 && index % 3 != 1
                       ? accent
-                      : accent.withOpacity(0.25),
+                      : accent.withValues(alpha: 0.25),
                 ),
               ),
               child: index == 4 ? Icon(icon, color: accent, size: 34) : null,

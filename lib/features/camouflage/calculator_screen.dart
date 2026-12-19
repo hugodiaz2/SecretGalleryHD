@@ -25,6 +25,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   double? _accumulator;
   String? _pendingOp;
   bool _justEvaluated = false;
+  bool _checking = false;
 
   void _inputDigit(String digit) {
     setState(() {
@@ -80,21 +81,28 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   }
 
   Future<void> _equals() async {
+    if (_checking) return;
     // Desbloqueo secreto: número recién escrito (sin operador pendiente
     // usado en esta secuencia) que coincide con el PIN real.
     // Solo un número de 4 dígitos puede ser el PIN: las cuentas normales no
     // cuentan como intentos. Durante la espera por fallos no se comprueba
     // (la calculadora sigue funcionando sin delatar nada).
-    if (_pendingOp == null && RegExp(r'^\d{4}$').hasMatch(_rawEntry) &&
-        await AttemptLimiter.instance.remaining() == Duration.zero) {
-      final valid = await _pinService.validatePin(_rawEntry);
-      if (valid) {
-        await AttemptLimiter.instance.reset();
-        HapticFeedback.heavyImpact();
-        widget.onUnlocked();
-        return;
+    if (_pendingOp == null && RegExp(r'^\d{4}$').hasMatch(_rawEntry)) {
+      _checking = true;
+      try {
+        if (await AttemptLimiter.instance.remaining() == Duration.zero) {
+          final valid = await _pinService.validatePin(_rawEntry);
+          if (valid) {
+            await AttemptLimiter.instance.reset();
+            HapticFeedback.heavyImpact();
+            if (mounted) widget.onUnlocked();
+            return;
+          }
+          await AttemptLimiter.instance.recordFailure();
+        }
+      } finally {
+        _checking = false;
       }
-      await AttemptLimiter.instance.recordFailure();
     }
     if (!mounted) return;
 
